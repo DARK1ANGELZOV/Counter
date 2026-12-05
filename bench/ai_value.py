@@ -94,6 +94,7 @@ def run_agent(text: str, buyer: str) -> dict[str, Any]:
     reply = next((e["text"] for e in reversed(evs) if e["type"] == "assistant"), "")
     last = searches[-1] if searches else None
     return {"s": s, "top3": top3(last["result"]) if last else [], "query": (last or {}).get("args", {}).get("query"),
+            "understood_as": ((last or {}).get("result") or {}).get("understood_as", {}).get("product_types"),
             "searches": len(searches), "reply": reply[:300]}
 
 
@@ -113,7 +114,7 @@ def main() -> None:
                "agent": {**g, "solved": solved(g["top3"], need, budget), "top3": [o["name"] for o in g["top3"]]}}
         rows.append(row)
         print(f"{cid:11} direct={'+' if row['direct']['solved'] else '-'} agent={'+' if row['agent']['solved'] else '-'} "
-              f"{g['s']:5}s  agent searched: {g['query']!r}", flush=True)
+              f"{g['s']:5}s  agent searched: {g['query']!r} → {g['understood_as']}", flush=True)
 
     def rate(group: str | None, mode: str) -> dict[str, Any]:
         rs = [r for r in rows if group is None or r["group"] == group]
