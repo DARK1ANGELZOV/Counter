@@ -1856,12 +1856,26 @@ def mcp_checks() -> None:
                 return await fn(s)
 
     def tools_list() -> dict[str, Any]:
-        async def f(s: Any) -> list[str]:
-            return [t.name for t in (await s.list_tools()).tools]
-        names = asyncio.run(session(f))
+        async def f(s: Any) -> dict[str, Any]:
+            tl = (await s.list_tools()).tools
+            res = [str(r.uri) for r in (await s.list_resources()).resources]
+            tpl = [t.uri_template for t in (await s.list_resource_templates()).resource_templates]
+            prompts = [p.name for p in (await s.list_prompts()).prompts]
+            policy = (await s.read_resource("prilavok://policy")).contents[0].text
+            ro = [t.name for t in tl if t.annotations and getattr(t.annotations, "read_only_hint",
+                                                                   getattr(t.annotations, "readOnlyHint", None))]
+            return {"names": [t.name for t in tl], "annotated": sum(1 for t in tl if t.annotations), "ro": ro,
+                    "res": res, "tpl": tpl, "prompts": prompts, "policy": policy}
+        r = asyncio.run(session(f))
+        names = r["names"]
         need({"find_offers", "compare_offers", "checkout", "payment_init", "payment_finish", "request_return", "returns_status",
-              "order_receipt"} <= set(names), str(names))
-        return {"details": f"Официальный MCP-клиент (Python SDK) по HTTPS: {len(names)} инструментов: {', '.join(names)}"}
+              "order_receipt", "plan_basket", "watch_price"} <= set(names), str(names))
+        need(r["annotated"] == len(names) and "payment_init" not in r["ro"] and "find_offers" in r["ro"], str(r["ro"]))
+        need({"prilavok://policy", "prilavok://shops"} <= set(r["res"]) and "prilavok://orders/{order_id}" in r["tpl"], str(r["res"]))
+        need({"buy_for_task", "payment_failed"} <= set(r["prompts"]) and "cart_hash" in r["policy"], str(r["prompts"]))
+        return {"details": f"Официальный MCP-клиент (Python SDK) по HTTPS: {len(names)} инструментов, у всех аннотации MCP "
+                           f"({len(r['ro'])} только читают): {', '.join(names)}. Ресурсы: {', '.join(r['res'] + r['tpl'])}. "
+                           f"Подсказки: {', '.join(r['prompts'])}."}
 
     def no_key() -> dict[str, Any]:
         req = urllib.request.Request(f"{PUBLIC}/mcp", method="POST", data=b"{}", headers={"Content-Type": "application/json"})

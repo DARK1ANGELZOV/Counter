@@ -45,7 +45,7 @@
 | Расширение для браузера: проверка цены товара на любом сайте, недавние просмотры → подсказки в Прилавке | ✅ 13 проверок в настоящем Chromium с установленным расширением (E1–E14) |
 | Интерфейс покупателя, магазина, команды и эксперимента (десктоп и мобильный) | ✅ сквозные браузерные проверки: поиск → сравнение → корзина → оплата, отказ → объяснение → повтор |
 | Продуктовая аналитика (события, метрики, A/B-эксперимент) | ✅ работает; данных реальных пользователей пока нет |
-| Публичный MCP-сервер Прилавка | ✅ проверен официальным MCP-клиентом из Python SDK по HTTPS: 11 инструментов; лишние аргументы (например, своя сумма) отклоняются явно |
+| Публичный MCP-сервер Прилавка | ✅ проверен официальным MCP-клиентом из Python SDK по HTTPS: 18 инструментов с аннотациями, 3 ресурса, 2 подсказки; лишние аргументы (например, своя сумма) отклоняются явно |
 | ИИ-агент покупателя (function calling) | ✅ работает на **локальной модели qwen3.5:4b** на нашем сервере (CPU, ≤ 6 ГБ RAM, данные наружу не уходят). Claude подключается ключом `ANTHROPIC_API_KEY` без изменения кода |
 | Проверка фактов в ответах агента | ✅ каждое число в ответе сверяется с данными инструментов; выдуманное число → переписывание или видимое предупреждение |
 | Платежи через **реальный MCP ЮKassa** (тестовый магазин хакатона) | ✅ «ИнструментПро» подключён к MCP ЮKassa для хакатона: оплата тестовыми картами на настоящей странице ЮKassa (в т. ч. с 3-D Secure), статус через `get_payment`. «СтройДвор» — явно помеченный СИМУЛЯТОР |
@@ -89,7 +89,7 @@ make verify             # полная проверка продукта с до
 5. Если карта отклонена: `explain_payment_failure` → причина и безопасные шаги → новая попытка с тем же мандатом.
 
 ## Инструменты
-- Прилавок: `find_offers`, `search_products`, `actualize`, `quote_delivery`, `compare_offers`, `checkout` (с `fulfillment` и `address`), `payment_init`, `payment_finish`, `order_status`, `explain_payment_failure`, `list_shops`.
+- Прилавок (публичный MCP): 18 инструментов со стандартными аннотациями MCP (что только читает, что меняет состояние): `find_offers`, `search_products`, `actualize`, `quote_delivery`, `compare_offers`, `plan_basket`, `list_shops`, `checkout` (с `fulfillment` и `address`), `payment_init`, `payment_finish`, `order_status`, `explain_payment_failure`, `order_receipt`, `request_return`, `returns_status`, `watch_price`, `my_watches`, `cancel_watch`. Ресурсы `prilavok://policy`, `prilavok://shops`, `prilavok://orders/{order_id}`; подсказки `buy_for_task`, `payment_failed`.
 - ЮKassa MCP (вызываются внутри, сервер для хакатона): `create_payment` (с чеком; `save_payment_method`, `payment_method_id` для оплаты сохранённой картой), `get_payment`, `get_payments`, `create_invoice`, `get_invoice`, `get_receipts`, `create_refund` (с чеком возврата), `get_refund`, `get_refunds` — все 10 инструментов сервера. Подробнее, включая таблицу «MCP или API и почему», в [docs/MCP_USAGE.md](docs/MCP_USAGE.md).
 
 ## Результаты
