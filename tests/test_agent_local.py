@@ -36,6 +36,8 @@ class FakeOllama:
 @pytest.fixture()
 def local(env: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(buyer_agent, "provider", lambda: "local")
+    # these tests script replies without a search on purpose; search-first is covered in test_need.py
+    monkeypatch.setattr(buyer_agent, "_search_first", lambda *a, **k: None)
 
     def use(script: list[dict[str, Any]]) -> FakeOllama:
         fake = FakeOllama(script)
