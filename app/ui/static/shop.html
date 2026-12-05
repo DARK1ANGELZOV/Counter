@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Кабинет магазина — Прилавок</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css">
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:16px 0}
+.sec{margin-top:18px}.sec h2{font-size:19px;margin:0 0 10px}
+.login{max-width:460px;margin:8vh auto;display:grid;gap:12px;text-align:center}
+.login img{width:180px;margin:0 auto;border-radius:20px}
+.tbl td,.tbl th{white-space:normal}.tbl .num{white-space:nowrap}
+.dem b{color:var(--primary-600)}
+@media(max-width:640px){.tbl thead{display:none}.tbl tr{display:grid;border-bottom:1px solid var(--line);padding:8px 0}.tbl td{border:0;padding:2px 0}}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/merchant"><span class="lg">Подключить магазин</span><span class="xs">Подключить</span></a><a href="/shop" class="on"><span class="lg">Кабинет магазина</span><span class="xs">Кабинет</span></a></nav>
+  <span class="sp"></span><button class="btn btn-g btn-sm" id="logout" hidden>Выйти</button>
+</div></header>
+<main class="wrap">
+  <section class="login card pad" id="login">
+    <img src="/static/mascot/checkout.webp" alt="Енот собирает заказы">
+    <h1 style="margin:0">Кабинет магазина</h1>
+    <p class="muted">Заказы, возвраты и спрос покупателей — только вашего магазина. Ключ кабинета выдаётся при подключении в мастере «Подключить магазин» и показывается один раз.</p>
+    <input class="input" id="key" type="password" placeholder="shop_…" autocomplete="off" aria-label="Ключ кабинета">
+    <button class="btn btn-p btn-lg" id="enter">Войти</button>
+    <p class="muted small">Ключ хранится только в этой вкладке.</p>
+  </section>
+  <div id="app" hidden>
+    <div class="row" style="align-items:center;gap:12px"><h1 style="margin:0" id="title"></h1><span id="badges"></span></div>
+    <section class="kpis" id="kpis"></section>
+    <section class="sec card pad"><h2><i data-ic="watch"></i> Спрос: покупатели ждут цену</h2>
+      <p class="muted small">Поручения «купи, когда подешевеет» на ваши товары — анонимно. Снизите цену до порога — заказы оформятся сами, автопокупки оплатятся сразу.</p>
+      <div id="demand"></div></section>
+    <section class="sec card pad"><h2><i data-ic="refund"></i> Заявки на возврат</h2><p class="muted small">Деньги двигаются только после вашего одобрения: Прилавок вызывает create_refund вашей ЮKassa с чеком возврата. Сумму считает сервер по позициям заказа.</p><div id="refunds"></div></section>
+    <section class="sec card pad"><h2><i data-ic="receipt"></i> Заказы</h2><div id="orders"></div></section>
+  </div>
+</main>
+<footer data-eco></footer>
+<script src="/static/common.js"></script><script src="/static/shop.js"></script>
+</body></html>

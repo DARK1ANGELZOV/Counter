@@ -1,0 +1,7 @@
+body{margin:0;font:16px system-ui,sans-serif;background:#F3EDE2;color:#161412}
+.banner{background:repeating-linear-gradient(45deg,#D9A21B 0 14px,#f0c75a 14px 28px);font-weight:700;padding:14px;text-align:center}
+main{max-width:460px;margin:40px auto;background:#fff;border:2px solid #161412;border-radius:16px;padding:24px;box-shadow:6px 6px 0 #161412}
+.k{color:#8A8178;margin:0}h1{margin:4px 0 6px;font-size:34px}.desc{font-family:monospace;color:#4A4540}
+form{display:grid;gap:10px;margin-top:18px}
+button{font:600 15px system-ui;padding:12px;border-radius:10px;border:2px solid #161412;cursor:pointer;background:#FBF8F2}
+button.ok{background:#1F6B50;color:#fff}button.bad:hover{background:#FDE5DF}.done{font-size:15px}

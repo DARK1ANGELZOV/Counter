@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Прилавок — настройки расширения</title><link rel="stylesheet" href="ui.css">
+<style>main{max-width:640px;margin:0 auto;padding:20px}h1{font-size:24px;margin:8px 0}</style></head>
+<body>
+<div class="hd"><i>П</i><span>Прилавок — проверка цены</span></div>
+<main>
+  <h1 id="title">Настройки</h1>
+  <div class="card">
+    <b>Что делает расширение</b>
+    <p>Когда вы открываете страницу товара в любом интернет-магазине, расширение находит название и цену и проверяет, можно ли купить этот товар дешевле в магазинах, подключённых к Прилавку. Результат появляется в углу страницы.</p>
+    <b>Что отправляется</b>
+    <p>Только название товара, цена и валюта — на сервер Прилавка (<span id="apiShow"></span>). Адрес страницы и название сайта не отправляются. Список недавно просмотренных товаров хранится только в этом браузере, его можно очистить.</p>
+    <b>Чего расширение не делает</b>
+    <p>Не читает формы, пароли, корзину и данные карты. Не покупает и не платит. Не показывает рекламу.</p>
+  </div>
+  <div class="card">
+    <label class="sw"><input type="checkbox" id="enabled"><span><b>Проверять цены на страницах товаров</b><br><span class="muted small">Без этого расширение ничего никуда не отправляет.</span></span></label>
+    <label class="sw"><input type="checkbox" id="bridge"><span><b>Показывать недавние просмотры на сайте Прилавка</b><br><span class="muted small">Подсказки «Вы недавно смотрели» на главной Прилавка. Список передаётся только странице Прилавка в вашем браузере.</span></span></label>
+    <div class="row"><button class="btn btn-p" id="save">Сохранить</button><span class="muted small" id="saved"></span></div>
+  </div>
+  <div class="card">
+    <b>Сайты, где проверка выключена</b><ul class="recent" id="excluded" style="margin-top:8px"></ul>
+  </div>
+  <div class="card">
+    <div class="row"><b>История</b><span class="sp"></span><button class="btn btn-s" id="clear">Очистить недавние просмотры</button></div>
+  </div>
+  <details class="card"><summary class="muted small" style="cursor:pointer">Для разработчиков</summary>
+    <p class="small">Адрес сервера Прилавка</p><input class="input" id="apiBase">
+    <label class="sw"><input type="checkbox" id="testMode"><span class="small">Режим автотестов (карточка доступна тестам)</span></label>
+  </details>
+</main>
+<script src="options.js"></script>
+</body></html>

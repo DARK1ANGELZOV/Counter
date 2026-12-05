@@ -1,0 +1,15 @@
+./.git
+./.env
+./.venv
+./data
+./voice_assets
+./demo_video
+./docs/results
+./docs/screens
+./.ruff_cache
+./.mypy_cache
+./.pytest_cache
+__pycache__
+*.pyc
+./app/ui/static/prilavok-extension.zip
+./app/ui/static/prilavok-extension.json

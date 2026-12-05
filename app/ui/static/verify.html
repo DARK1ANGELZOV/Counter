@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Прилавок — протокол проверки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css">
+<style>
+.vf{max-width:1120px;padding-bottom:30px}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:16px 0 24px}
+.grp{margin-bottom:22px}
+.grp-h{display:flex;align-items:center;gap:10px;margin:0 0 10px}.grp-h h2{margin:0}
+.it{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.it-h{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:start}
+.ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;background:var(--ok)}
+.it.fail .ic{background:var(--err)}.it.skip .ic{background:var(--mute)}
+.it.fail{border-color:#F3B5B5;background:var(--err-50)}
+.how{color:var(--mute);font-size:13px;margin-top:2px}
+.det{font:12.5px/1.5 var(--f-m);color:var(--ink-2);white-space:pre-wrap;margin-top:6px;background:var(--surface-2);padding:8px 10px;border-radius:10px}
+.ev{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ev a img{height:110px;border-radius:10px;border:1px solid var(--line);display:block}
+.ev audio{height:40px;align-self:center}
+.ev video{height:220px;border-radius:10px;border:1px solid var(--line);background:#000}
+.ms{color:var(--mute);font:12px var(--f-m)}
+.env{font-size:13px;color:var(--ink-2)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/lab"><span class="lg">Для команды</span><span class="xs">Команда</span></a><a href="/verify" class="on"><span class="lg">Протокол проверки</span><span class="xs">Проверка</span></a></nav>
+  <span class="sp"></span>
+</div></header>
+<main class="wrap vf">
+  <h1>Протокол проверки продукта</h1>
+  <p class="muted">Каждая строка — автоматическая проверка на работающем сервере: что проверяли, как, результат и доказательства (скриншоты, видео, цифры). Протокол формирует команда <code>make verify</code>; её можно перезапустить и получить новый протокол.</p>
+  <div id="app"><div class="skel" style="height:240px"></div></div>
+</main>
+<footer data-eco></footer>
+<script src="/static/common.js"></script>
+<script>
+const ICON = { pass: ic("check"), fail: ic("x"), skip: ic("minus") };
+async function load() {
+  let d;
+  try { d = await api("/api/verification"); } catch (e) { $("#app").innerHTML = `<div class="callout">${esc(e.message)}</div>`; return; }
+  const items = d.groups.flatMap((g) => g.items);
+  const n = (s) => items.filter((i) => i.status === s).length;
+  const fmt = (t) => new Date(t * 1000).toLocaleString("ru-RU");
+  const media = (f) => /\.wav$/.test(f) ? `<audio src="/verify-assets/${esc(f)}" controls preload="none" title="${esc(f)}"></audio>`
+    : /\.webm$/.test(f) ? `<video src="/verify-assets/${esc(f)}" controls preload="none"></video>`
+    : `<a href="/verify-assets/${esc(f)}" target="_blank"><img loading="lazy" src="/verify-assets/${esc(f)}" alt="${esc(f)}"></a>`;
+  $("#app").innerHTML = `
+    <div class="sum">
+      <div class="kpi"><span>Проверок пройдено</span><b class="num">${n("pass")} / ${items.length - n("skip")}</b><span>${n("fail") ? `не пройдено: ${n("fail")}` : "без провалов"}</span></div>
+      <div class="kpi"><span>Пропущено</span><b class="num">${n("skip")}</b><span>с причиной в строке</span></div>
+      <div class="kpi"><span>Прогон</span><b class="num" style="font-size:18px">${esc(fmt(d.finished_at))}</b><span>длительность ${Math.round(d.finished_at - d.started_at)} с</span></div>
+      <div class="kpi"><span>Версия кода</span><b class="num" style="font-size:16px">${esc(d.code_fingerprint.slice(0, 12))}</b><span>SHA-256 файлов app/ и extension/</span></div>
+    </div>
+    <p class="env">${esc(d.environment)}</p>
+    <div class="filters"><button class="chip on" data-f="all">Все</button><button class="chip" data-f="fail">Только проблемы</button></div>
+    ${d.groups.map((g) => `<section class="grp"><div class="grp-h"><h2>${esc(g.title)}</h2>
+      <span class="badge ${g.items.every((i) => i.status !== "fail") ? "b-ok" : "b-err"}">${g.items.filter((i) => i.status === "pass").length} из ${g.items.filter((i) => i.status !== "skip").length}</span></div>
+      ${g.items.map((i) => `<div class="it ${i.status}" data-st="${i.status}"><div class="it-h"><span class="ic">${ICON[i.status]}</span>
+        <div><b>${esc(i.id)} · ${esc(i.title)}</b><div class="how">${esc(i.how)}</div></div><span class="ms">${i.ms} мс</span></div>
+        ${i.details ? `<div class="det">${esc(i.details)}</div>` : ""}
+        ${i.evidence?.length ? `<div class="ev">${i.evidence.map(media).join("")}</div>` : ""}</div>`).join("")}</section>`).join("")}`;
+  $(".filters").onclick = (e) => {
+    const b = e.target.closest("[data-f]"); if (!b) return;
+    $$(".filters .chip").forEach((x) => x.classList.toggle("on", x === b));
+    $$(".it").forEach((x) => (x.hidden = b.dataset.f === "fail" && x.dataset.st !== "fail"));
+  };
+}
+load();
+</script>
+</body></html>

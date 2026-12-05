@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Прилавок для магазинов — подключение и диагностика</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css"><link rel="stylesheet" href="/static/merchant.css">
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/merchant" class="on"><span class="lg">Магазинам</span><span class="xs">Магазины</span></a><a href="/lab"><span class="lg">Для команды</span><span class="xs">Команда</span></a></nav>
+  <span class="sp"></span>
+  <button class="btn btn-g btn-sm" id="tokBtn"><span class="lg">Ключ оператора</span><span class="xs">Ключ</span></button>
+</div></header>
+
+<main class="wrap mw">
+  <section class="m-hero">
+    <div>
+      <p class="eyebrow">Для магазинов на ЮKassa</p>
+      <h1>Ваш каталог в ИИ-помощниках за несколько минут</h1>
+      <p class="lead">Дайте ссылку на YML-фид и MCP-токен ЮKassa. Прилавок проверит каталог и платёжное подключение, после чего покупатели смогут найти и оплатить ваши товары через ИИ-помощников. Писать код не нужно.</p>
+    </div>
+    <ul class="facts">
+      <li><b>Деньги идут напрямую вам</b><span>платёж создаётся вашим MCP-подключением ЮKassa</span></li>
+      <li><b>Токен хранится зашифрованным</b><span>его не видят ни ИИ, ни другие магазины</span></li>
+      <li><b>Сумму считаете вы</b><span>цена и доставка берутся из вашего фида и фиксируются до оплаты</span></li>
+    </ul>
+  </section>
+
+  <section class="card wiz" id="wizard">
+    <ol class="steps" id="steps"><li class="on"><i>1</i>Каталог</li><li><i>2</i>Оплата</li><li><i>3</i>Проверка</li></ol>
+
+    <div class="pane" data-pane="1">
+      <div class="g2">
+        <div class="field"><label for="f_name">Название магазина</label><input class="input" id="f_name" maxlength="80" placeholder="Например, ИнструментПро"></div>
+        <div class="field"><label for="f_pickup">Адрес самовывоза <span class="muted">(если есть)</span></label><input class="input" id="f_pickup" maxlength="200" placeholder="Город, улица, дом"></div>
+      </div>
+      <div class="field"><label for="f_feed">Ссылка на YML-фид (формат Яндекс Маркета)</label><input class="input" id="f_feed" inputmode="url" placeholder="https://ваш-магазин.ru/yml.xml">
+        <p class="hint">Тот же фид, что вы отдаёте Маркету. Цены, наличие, доставка и самовывоз берутся из него. <span id="demoFeeds"></span></p></div>
+      <div class="row"><span class="sp"></span><button class="btn btn-p" data-next="2">Дальше: оплата</button></div>
+    </div>
+
+    <div class="pane" data-pane="2" hidden>
+      <div class="modes">
+        <label class="opt"><input type="radio" name="mode" value="yookassa_mcp" checked><span><b>ЮKassa MCP</b><br><span class="muted small">Боевой или тестовый магазин. Нужен MCP-токен из личного кабинета ЮKassa.</span></span></label>
+        <label class="opt" id="simOpt"><input type="radio" name="mode" value="simulator"><span><b>Симулятор оплаты</b> <span class="badge b-sim">демо</span><br><span class="muted small">Без денег и без ЮKassa, только чтобы посмотреть сценарий.</span></span></label>
+      </div>
+      <div id="mcpFields">
+        <div class="field"><label for="f_token">MCP-токен ЮKassa</label><input class="input" id="f_token" type="password" autocomplete="off" placeholder="Bearer-токен для mcp.yookassa.ru">
+          <p class="hint">Токен шифруется на сервере и используется только для платежей вашего магазина. В интерфейсе показывается лишь его отпечаток.</p></div>
+        <details class="more"><summary>Дополнительно</summary>
+          <div class="g2">
+            <div class="field"><label for="f_gw">ID шлюза <span class="muted">(Mcp-Param-Gateway-Id, если несколько)</span></label><input class="input" id="f_gw" autocomplete="off"></div>
+            <div class="field"><label for="f_api_id">shopId для причин отказа <span class="muted">(только чтение API)</span></label><input class="input" id="f_api_id" autocomplete="off"></div>
+          </div>
+          <div class="field"><label for="f_api_secret">Секретный ключ API <span class="muted">(необязательно: только чтобы объяснять покупателю причину отказа)</span></label><input class="input" id="f_api_secret" type="password" autocomplete="off"></div>
+        </details>
+      </div>
+      <div class="card pad" style="margin:6px 0 14px;background:var(--surface-2);border:0">
+        <label class="opt" style="border:0;padding:0;background:none"><input type="checkbox" id="f_receipts"><span><b>Отправлять чеки (54-ФЗ) через ЮKassa</b><br>
+          <span class="muted small">Сценарий «Платёж и чек одновременно»: позиции чека берутся из заказа, покупатель указывает почту или телефон. В тестовом магазине хакатона включено по умолчанию.</span></span></label>
+        <div class="g2" style="margin-top:10px">
+          <div class="field"><label for="f_tax">Система налогообложения</label><select class="input select" id="f_tax">
+            <option value="1">ОСН (1)</option><option value="2">УСН доходы (2)</option><option value="3">УСН доходы минус расходы (3)</option>
+            <option value="5">ЕСХН (5)</option><option value="6">Патент (6)</option></select></div>
+          <div class="field"><label for="f_vat">Ставка НДС в чеке</label><select class="input select" id="f_vat">
+            <option value="1">Без НДС (1)</option><option value="2">НДС 0% (2)</option><option value="3">НДС 10% (3)</option><option value="4">НДС 20% (4)</option></select></div>
+        </div>
+      </div>
+      <div class="row"><button class="btn btn-g" data-next="1">Назад</button><span class="sp"></span><button class="btn btn-p" data-next="3">Дальше: проверка</button></div>
+    </div>
+
+    <div class="pane" data-pane="3" hidden>
+      <div id="summary" class="sumry"></div>
+      <div class="row"><button class="btn btn-g" data-next="2">Назад</button><span class="sp"></span><button class="btn btn-p btn-lg" id="connectBtn">Подключить и проверить</button></div>
+      <div id="connectOut"></div>
+    </div>
+  </section>
+
+  <section class="card wiz" id="refundsSec">
+    <div class="sec-h"><h2>Возвраты</h2><span class="muted small">Деньги уходят покупателю только после вашего одобрения: возврат создаётся через MCP ЮKassa магазина (create_refund) с чеком возврата.</span></div>
+    <div id="refunds"><p class="muted small">Введите ключ оператора, чтобы видеть заявки.</p></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>Подключённые магазины</h2><span class="muted small" id="mcpEp"></span></div>
+    <div id="shops" class="shops"><div class="skel" style="height:180px"></div></div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="tokSheet" aria-hidden="true" role="dialog" aria-label="Ключ оператора"><div class="sheet-h"><h3>Ключ оператора</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div>
+  <div class="sheet-b"><p class="muted">Подключение, проверка и отключение магазинов доступны оператору Прилавка. Ключ хранится только в этой вкладке браузера.</p>
+  <div class="field"><label for="f_admin">X-Admin-Token</label><input class="input" id="f_admin" type="password" autocomplete="off"></div>
+  <button class="btn btn-p btn-block" id="tokSave">Сохранить для этой вкладки</button><p class="muted small" id="tokState"></p></div></section>
+
+<footer data-eco></footer>
+<script src="/static/common.js"></script><script src="/static/merchant.js"></script>
+</body></html>

@@ -1,0 +1,42 @@
+{
+ "model": "qwen3.5:4b",
+ "rows": [
+  {
+   "tool": "find_offers «перфоратор»",
+   "chars_before": 4827,
+   "chars_after": 4107,
+   "tokens_before": 1723,
+   "tokens_after": 1308,
+   "tokens_unchanged": 22
+  },
+  {
+   "tool": "compare_offers (3 товара)",
+   "chars_before": 2856,
+   "chars_after": 2471,
+   "tokens_before": 1051,
+   "tokens_after": 820,
+   "tokens_unchanged": 21
+  },
+  {
+   "tool": "checkout",
+   "chars_before": 1052,
+   "chars_after": 904,
+   "tokens_before": 418,
+   "tokens_after": 341,
+   "tokens_unchanged": 23
+  },
+  {
+   "tool": "order_status",
+   "chars_before": 1052,
+   "chars_after": 904,
+   "tokens_before": 418,
+   "tokens_after": 341,
+   "tokens_unchanged": 23
+  }
+ ],
+ "polling_10x_order_status": {
+  "before": 4180,
+  "after": 548
+ },
+ "note": "Токены посчитаны токенизатором модели, которая работает у нас (Ollama prompt_eval_count). У Claude или GigaChat абсолютные числа другие, но доля экономии близкая: экономится сам текст."
+}

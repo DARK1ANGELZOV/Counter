@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC DEMO FEED: fictional shop and prices for the Prilavok demo -->
+<yml_catalog date="2026-12-05 10:00"><shop>
+<name>СтройДвор (демо)</name><company>СтройДвор (демо)</company><url>https://example.org/</url>
+<currencies><currency id="RUB" rate="1"/></currencies>
+<delivery-options><option cost="590" days="1"/></delivery-options><pickup-options><option cost="0" days="0"/></pickup-options>
+<categories>
+<category id="1">Оснастка</category>
+<category id="2">Стройматериалы</category>
+<category id="3">Электроинструмент</category>
+</categories><offers>
+<offer id="SD-1" available="true"><name>Перфоратор Интерскол П-26/800ЭР</name><price>7290</price><oldprice>7990</oldprice><currencyId>RUB</currencyId><categoryId>3</categoryId><vendor>Интерскол</vendor><description>Для бетона и кирпича.</description><param name="Мощность">800 Вт</param><param name="Энергия удара">3 Дж</param><param name="Материал">бетон</param></offer>
+<offer id="SD-2" available="true"><name>Перфоратор Bosch GBH 2-26 DRE</name><price>16490</price><currencyId>RUB</currencyId><categoryId>3</categoryId><vendor>Bosch</vendor><description>Профессиональная серия.</description><param name="Мощность">800 Вт</param><param name="Энергия удара">2.7 Дж</param></offer>
+<offer id="SD-3"><name>Перфоратор Вихрь П-800 SDS-plus</name><price>6190</price><currencyId>RUB</currencyId><categoryId>3</categoryId><vendor>Вихрь</vendor><description>Наличие уточняйте.</description><param name="Мощность">800 Вт</param><param name="Энергия удара">2.6 Дж</param></offer>
+<offer id="SD-7" available="true"><name>Перфоратор DeWalt D25133K</name><price>11990</price><currencyId>RUB</currencyId><categoryId>3</categoryId><vendor>DeWalt</vendor><description>Профессиональный.</description><param name="Мощность">800 Вт</param><param name="Энергия удара">2.6 Дж</param></offer>
+<offer id="SD-4" available="true"><name>Болгарка Интерскол УШМ-125/900</name><price>4590</price><currencyId>RUB</currencyId><categoryId>3</categoryId><vendor>Интерскол</vendor><description>УШМ.</description><param name="Диск">125 мм</param></offer>
+<offer id="SD-5" available="true"><name>Смесь цементная М500 25 кг</name><price>520</price><delivery>false</delivery><currencyId>RUB</currencyId><categoryId>2</categoryId><vendor>Демо</vendor><description>Мешок.</description><param name="Вес">25 кг</param></offer>
+<offer id="SD-6" available="true"><name>Бур SDS-plus 10×210 мм</name><price>240</price><currencyId>RUB</currencyId><categoryId>1</categoryId><vendor>Демо</vendor><description>По бетону.</description><param name="Диаметр">10 мм</param></offer>
+</offers></shop></yml_catalog>

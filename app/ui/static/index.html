@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Прилавок — покупки через ИИ-помощника</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css"><link rel="stylesheet" href="/static/buyer.css">
+</head>
+<body>
+<div id="expBanner" class="exp" hidden></div>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="on">Покупки</a><a href="#" id="ordersLink"><span class="lg">Мои заказы</span><span class="xs">Заказы</span></a></nav>
+  <span class="sp"></span>
+  <span id="modeBadge"></span>
+  <button class="icon-btn" id="cartBtn" aria-label="Корзина"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg><span class="cnt" id="cartCnt" hidden>0</span></button>
+  <button class="icon-btn" id="menuBtn" aria-label="Меню: диалоги, заказы, разделы" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+</div></header>
+
+<div class="layout">
+  <main class="convo-col">
+    <section id="home" class="home">
+      <figure class="mascot hero" data-s="idle"><img src="/static/mascot/idle.webp" alt="Енот — помощник Прилавка" width="224" height="152"><figcaption>Енот — ваш помощник в покупках</figcaption></figure>
+      <p class="eyebrow" id="eyebrow">ИИ-помощник для покупок</p>
+      <h1>Что ищем <em>сегодня?</em></h1>
+      <p class="lead">Опишите задачу своими словами — помощник найдёт варианты сразу в нескольких магазинах, сравнит итоговую цену с доставкой и поможет оплатить.</p>
+      <div class="examples" id="examples"></div>
+      <ul class="trust">
+        <li><span><b>Цену считает магазин</b>, а не ИИ: сумма фиксируется до оплаты</span></li>
+        <li><span><b>Оплата на странице ЮKassa</b> магазина: данные карты вводятся только там</span></li>
+        <li><span><b>Ничего не покупаем</b> без вашего подтверждения</span></li>
+      </ul>
+      <p class="muted small" id="coverage"></p>
+      <a class="ext-promo" href="/extension"><b>Расширение для браузера</b><span>Открываете товар в любом магазине — сразу видите, нет ли дешевле. Недавние просмотры станут подсказками здесь.</span></a>
+    </section>
+    <section id="convo" class="convo" aria-live="polite"></section>
+    <div class="voicerow" id="voiceRow" hidden>
+      <button type="button" class="vbtn" id="wakeBtn" aria-pressed="false">Слушать «Енот»</button>
+      <span class="muted small">Слово «Енот» распознаётся в браузере; на сервер уходит только фраза после него, запись не хранится.</span>
+    </div>
+    <div class="modesw" id="modeSw" hidden role="radiogroup" aria-label="Режим поиска">
+      <button type="button" data-m="ai" role="radio">ИИ-помощник</button><button type="button" data-m="fast" role="radio">Быстрый поиск</button>
+      <span class="muted small" id="modeHint"></span>
+      <button type="button" class="vbtn place" id="placeBtn" title="Где удобно забрать товар"><i data-ic="pin"></i> <span id="placeText">Указать район</span></button>
+    </div>
+    <form id="composer" class="composer">
+      <button type="button" class="btn btn-s mic" id="micBtn" hidden aria-label="Сказать голосом"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <label for="msg" class="sr">Запрос</label>
+      <input id="msg" class="input" autocomplete="off" placeholder="Например: перфоратор для бетона до 10 000 ₽ с самовывозом">
+      <button class="btn btn-p" id="sendBtn" aria-label="Отправить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </main>
+  <aside class="cart-col" aria-label="Корзина"><div id="cartCol"></div></aside>
+</div>
+
+<div class="cmpbar" id="cmpBar" hidden><span id="cmpText"></span><button class="btn btn-g btn-sm" id="cmpClear">Очистить</button><button class="btn btn-p btn-sm" id="cmpOpen">Сравнить</button></div>
+<button class="fab" id="fab" hidden aria-label="Открыть корзину"></button>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="productSheet" aria-hidden="true" role="dialog" aria-label="Товар"><div class="sheet-h"><h3>Товар</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="productBody"></div><div class="sheet-f" id="productFoot"></div></section>
+<section class="sheet" id="compareSheet" aria-hidden="true" role="dialog" aria-label="Сравнение"><div class="sheet-h"><h3>Сравнение предложений</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="compareBody"></div></section>
+<section class="sheet" id="cartSheet" aria-hidden="true" role="dialog" aria-label="Корзина"><div class="sheet-h"><h3>Корзина</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="cartSheetBody"></div></section>
+<section class="sheet" id="returnSheet" aria-hidden="true" role="dialog" aria-label="Возврат"><div class="sheet-h"><h3>Возврат товара</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="returnBody"></div><div class="sheet-f" id="returnFoot"></div></section>
+<section class="sheet" id="ordersSheet" aria-hidden="true" role="dialog" aria-label="Мои заказы"><div class="sheet-h"><h3>Мои заказы</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="ordersBody"></div></section>
+
+<section class="sheet" id="menuSheet" aria-hidden="true" role="dialog" aria-label="Меню"><div class="sheet-h"><h3>Диалоги и разделы</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div>
+  <div class="sheet-b menu">
+    <button class="btn btn-p btn-block" id="newChat"><i data-ic="plus"></i>Новый диалог</button>
+    <div class="field" style="margin-top:14px"><label class="small muted" for="histQ">История ваших поисков и диалогов</label>
+      <input class="input" id="histQ" type="search" placeholder="Найти: перфоратор, бур, DeWalt…" autocomplete="off"></div>
+    <div id="histList" class="hist"></div>
+    <nav class="menu-links" aria-label="Разделы">
+      <button type="button" data-menu="orders"><i data-ic="box"></i>Мои заказы</button>
+      <button type="button" data-menu="watches"><i data-ic="watch"></i>Мои поручения</button>
+      <button type="button" data-menu="tg"><i data-ic="bell"></i>Уведомления в Telegram</button>
+      <button type="button" data-menu="cards"><i data-ic="card"></i>Сохранённые карты</button>
+      <button type="button" data-menu="place"><i data-ic="pin"></i>Район для самовывоза</button>
+      <a href="/extension"><i data-ic="puzzle"></i>Расширение для браузера</a>
+      <a href="/merchant"><i data-ic="shop"></i>Магазинам: подключение</a>
+      <a href="/lab"><i data-ic="team"></i>Для команды</a>
+      <a href="/experiment"><i data-ic="flask"></i>Эксперимент</a>
+      <a href="/verify"><i data-ic="shield"></i>Протокол проверки</a>
+    </nav>
+    <p class="muted small">Независимый проект хакатона ЮKassa, не официальный продукт ЮKassa.</p>
+  </div></section>
+<section class="sheet" id="watchSheet" aria-hidden="true" role="dialog" aria-label="Поручение"><div class="sheet-h"><h3>Поручение: купить дешевле</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="watchBody"></div><div class="sheet-f" id="watchFoot"></div></section>
+<section class="sheet" id="watchesSheet" aria-hidden="true" role="dialog" aria-label="Мои поручения"><div class="sheet-h"><h3>Мои поручения</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="watchesBody"></div></section>
+<section class="sheet" id="cardsSheet" aria-hidden="true" role="dialog" aria-label="Сохранённые карты"><div class="sheet-h"><h3>Сохранённые карты</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="cardsBody"></div></section>
+<footer data-eco></footer>
+<div class="enot" id="enot" hidden data-state="off" role="status" aria-live="polite"><span class="orb"><img src="/static/mascot/idle.webp" alt=""></span><span id="enotText"></span><button type="button" id="enotStop" aria-label="Остановить"><i data-ic="x"></i></button></div>
+<section class="sheet" id="placeSheet" aria-hidden="true" role="dialog" aria-label="Район"><div class="sheet-h"><h3>Где удобно забрать товар?</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div>
+  <div class="sheet-b"><p class="muted small">Город, район или улица. Мы покажем расстояние до точек самовывоза магазинов. Хранится только в этом браузере; на карту (OpenStreetMap) уходит только название места.</p>
+  <input class="input" id="placeInput" placeholder="Например: Уфа, Сипайлово" maxlength="120">
+  <div class="row" style="margin-top:10px;justify-content:flex-start;gap:8px"><button class="btn btn-p" id="placeSave">Сохранить</button><button class="btn btn-g" id="placeClear">Не учитывать район</button></div></div></section>
+<script src="/static/common.js"></script><script src="/static/buyer.js"></script><script src="/static/voice.js"></script>
+</body></html>

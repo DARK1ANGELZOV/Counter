@@ -1,0 +1,18 @@
+# pip install pre-commit && pre-commit install — the fast checks before every commit (CI runs the full set).
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        exclude: ^(docs/screens|demo_feeds)/
+      - id: trailing-whitespace
+        exclude: ^(docs/screens|demo_feeds)/

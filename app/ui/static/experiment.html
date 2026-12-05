@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Прилавок — пользовательский эксперимент A/B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css">
+<style>
+.ex{max-width:760px;padding:28px 20px 60px;display:grid;gap:18px}
+.ex h1{margin:0}.field{display:grid;gap:6px;margin-bottom:12px}.field label{font-weight:600;font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.g2{grid-template-columns:1fr}}
+.task{font:700 20px/1.35 var(--f);margin:6px 0}
+.timer{font:700 44px/1 var(--f-d);font-variant-numeric:tabular-nums}
+.arms{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.arm{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;gap:10px}
+.arm:has(input:checked){border-color:var(--ai);background:var(--ai-50)}
+.rate{display:flex;gap:6px;flex-wrap:wrap}.rate button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-weight:600}
+.rate button.on{background:var(--ai);color:#fff;border-color:var(--ai)}
+.callout{padding:12px 14px;border-radius:14px;font-size:14px}.callout.info{background:var(--primary-50);color:var(--navy-2)}.callout.warn{background:var(--warn-50);color:var(--warn)}.callout.ok{background:var(--ok-50);color:var(--ok)}
+ol.steps{margin:6px 0 0;padding-left:20px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/lab"><span class="lg">Для команды</span><span class="xs">Команда</span></a><a href="/experiment" class="on"><span class="lg">Эксперимент</span><span class="xs">A/B</span></a></nav>
+</div></header>
+<main class="wrap ex" id="app"></main>
+<footer data-eco></footer>
+<script src="/static/common.js"></script><script src="/static/experiment.js"></script>
+</body></html>

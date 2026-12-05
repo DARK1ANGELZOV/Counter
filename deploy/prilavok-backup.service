@@ -1,0 +1,21 @@
+# Daily database backup (see deploy/prilavok-backup.timer, scripts/backup.py).
+[Unit]
+Description=Prilavok database backup
+After=prilavok.service
+
+[Service]
+Type=oneshot
+User=prilavok
+Group=prilavok
+WorkingDirectory=/opt/prilavok
+EnvironmentFile=/opt/prilavok/.env
+Environment=PRILAVOK_ENV_FILE= PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/prilavok/.venv/bin/python -m scripts.backup --dir /var/backups/prilavok
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/prilavok /opt/prilavok/data
+ProtectHome=true
+PrivateTmp=true
+UMask=0077

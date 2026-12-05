@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#06101F;font-family:"Golos Text",system-ui,sans-serif;color:#fff}
+#bg{position:absolute;inset:0;background:radial-gradient(1200px 800px at 30% 20%,#12305E 0%,#0A1B36 45%,#050D1A 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.scene{position:absolute;inset:0;opacity:0;perspective:2200px;perspective-origin:50% 45%}
+.abs{position:absolute}
+.t3d{transform-style:preserve-3d}
+h1.big{font-weight:800;font-size:84px;letter-spacing:-.03em;line-height:1.02}
+.lead{font-size:34px;color:#B9CCE6;font-weight:500}
+.y{color:#F2D3A6}
+/* price card */
+.pc{position:absolute;left:-190px;top:-150px;width:380px;height:300px;border-radius:28px;background:linear-gradient(160deg,#fff,#EEF4FB);color:#0A2540;
+  padding:28px 30px;box-shadow:0 40px 80px rgba(0,0,0,.45);backface-visibility:hidden}
+.pc .shop{font-size:22px;color:#607590;font-weight:600}
+.pc .nm{font-size:22px;font-weight:600;margin:6px 0 14px;color:#344860}
+.pc .pr{font-size:54px;font-weight:800;letter-spacing:-.02em}
+.pc .dl{font-size:22px;color:#607590;margin-top:4px}
+.pc .tot{margin-top:18px;padding:10px 14px;border-radius:14px;background:#EDF0F3;font-size:24px;font-weight:700;display:flex;justify-content:space-between}
+.pc.hi .tot{background:#F2D3A6;color:#0A2540}
+/* tabs chaos */
+.win{position:absolute;left:-260px;top:-170px;width:520px;height:340px;border-radius:16px;background:#F4F7FB;box-shadow:0 30px 60px rgba(0,0,0,.5);overflow:hidden}
+.win .tb{height:38px;background:#DDE4EE;display:flex;gap:6px;padding:10px 12px}
+.win .tb i{width:12px;height:12px;border-radius:50%;background:#B8C4D4}
+.win .tb b{flex:0 0 120px;height:22px;margin-top:-4px;border-radius:8px 8px 0 0;background:#F4F7FB}
+.win .ln{height:16px;margin:18px 22px 0;border-radius:8px;background:#DCE3EC}
+.win .ln.p{width:140px;height:30px;background:#C9D6E6}
+/* device frame */
+.dev{position:absolute;width:1440px;border-radius:22px;background:#E9EEF5;box-shadow:0 60px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+.dev .bar{height:46px;display:flex;align-items:center;gap:9px;padding:0 18px;background:#DCE3EC}
+.dev .bar i{width:13px;height:13px;border-radius:50%;background:#B5C1D1}
+.dev .bar .url{margin-left:18px;flex:1;max-width:640px;height:30px;border-radius:10px;background:#F6F8FB;color:#344860;font-size:17px;font-weight:500;display:flex;align-items:center;gap:8px;padding:0 12px}
+.dev .bar .spd{margin-left:auto;font:600 16px "JetBrains Mono",monospace;color:#0A2540;background:#F2D3A6;border-radius:8px;padding:3px 9px}
+.dev .scr{display:block;width:1440px;height:900px;object-fit:cover;object-position:top}
+/* chips / callouts */
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:18px 26px;border-radius:22px;background:rgba(255,255,255,.97);color:#0A2540;
+  font-size:30px;font-weight:700;box-shadow:0 30px 60px rgba(0,0,0,.4);white-space:nowrap}
+.chip small{display:block;font-size:20px;font-weight:500;color:#607590;margin-top:2px}
+.chip.dark{background:#0A2540;color:#fff;box-shadow:0 30px 60px rgba(0,0,0,.4),0 0 0 2px #F2D3A6}
+.chip.dark small{color:#B9CCE6}
+.pi{width:44px;height:44px;flex:none;overflow:visible}
+.pi .a{fill:#F2D3A6;transform:translate(2px,1.8px)}
+.pi .s{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.note{position:absolute;font-size:18px;color:#8FA6C4;font-weight:500}
+/* mascot */
+.mas{position:absolute;border-radius:34px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.5),0 0 0 3px rgba(242,211,166,.85);background:#fff}
+.mas img{display:block;width:100%;height:100%;object-fit:cover}
+.spark{position:absolute;width:34px;height:34px}
+.bubble{position:absolute;max-width:640px;padding:26px 32px;border-radius:30px 30px 30px 8px;background:#fff;color:#0A2540;font-size:36px;font-weight:600;line-height:1.3;
+  box-shadow:0 30px 60px rgba(0,0,0,.4)}
+.bubble b{display:block;font-size:20px;color:#0070F0;margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase}
+/* phone */
+.phone{position:absolute;width:420px;height:860px;border-radius:64px;background:#0B1424;padding:16px;box-shadow:0 60px 120px rgba(0,0,0,.6),0 0 0 2px #2A3A55}
+.phone .in{width:100%;height:100%;border-radius:50px;background:#E7EEF6;overflow:hidden;position:relative}
+.phone .hd{height:110px;background:#fff;display:flex;align-items:flex-end;gap:14px;padding:0 22px 16px;color:#0A2540}
+.phone .hd .av{width:52px;height:52px;border-radius:50%;background:#0070F0;display:grid;place-items:center;font-weight:800;font-size:26px;color:#fff}
+.phone .hd b{font-size:22px}.phone .hd small{display:block;font-size:16px;color:#607590;font-weight:500}
+.phone .msg{position:absolute;left:18px;right:46px;top:150px;background:#fff;border-radius:22px 22px 22px 6px;overflow:hidden;color:#0A2540;box-shadow:0 8px 20px rgba(10,37,64,.12)}
+.phone .msg img{display:block;width:100%}
+.phone .msg p{font-size:20px;line-height:1.35;padding:14px 18px 6px}
+.phone .msg .btn{margin:10px 14px 16px;border-radius:14px;background:#0070F0;color:#fff;font-size:20px;font-weight:700;text-align:center;padding:12px;display:flex;justify-content:center;gap:10px;align-items:center}
+.phone .ban{position:absolute;left:14px;right:14px;top:14px;border-radius:22px;background:rgba(255,255,255,.96);color:#0A2540;padding:14px 18px;box-shadow:0 16px 36px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center}
+.phone .ban .av{width:44px;height:44px;border-radius:12px;background:#0070F0;display:grid;place-items:center;font-weight:800;color:#fff;font-size:22px}
+.phone .ban b{font-size:19px}.phone .ban span{display:block;font-size:17px;color:#344860}
+/* MCP panel */
+.mcp{position:absolute;width:620px;border-radius:28px;background:#0B1830;box-shadow:0 50px 100px rgba(0,0,0,.55),0 0 0 2px rgba(242,211,166,.6);padding:30px 34px;color:#fff}
+.mcp h3{font-size:34px;font-weight:800;display:flex;gap:14px;align-items:center}
+.mcp .sub{font-size:21px;color:#9FB4D3;margin:6px 0 20px}
+.mcp .row{display:flex;align-items:center;gap:14px;font:500 25px "JetBrains Mono",monospace;padding:9px 0;border-top:1px solid rgba(255,255,255,.07);color:#DCE7F7}
+.mcp .row em{font:500 19px "Golos Text";color:#8FA6C4;margin-left:auto;font-style:normal}
+.mcp .foot{margin-top:18px;padding:14px 18px;border-radius:16px;background:rgba(242,211,166,.12);color:#F7E2C2;font-size:22px;font-weight:600;display:flex;gap:12px;align-items:center}
+/* agents scene */
+.node{position:absolute;width:250px;padding:22px 18px;border-radius:26px;background:#fff;color:#0A2540;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.45);font-weight:800;font-size:27px}
+.node .pi{width:66px;height:66px;display:block;margin:0 auto 10px}
+.node small{display:block;font-size:18px;color:#607590;font-weight:500;margin-top:6px;line-height:1.3}
+.node.dark{background:#0070F0;color:#fff;box-shadow:0 30px 70px rgba(0,112,240,.5)} .node.dark small{color:#DCE9FF}
+.node.dark .pi .a{fill:#F2D3A6}
+.term{position:absolute;width:1080px;border-radius:24px;background:#0B1424;box-shadow:0 50px 100px rgba(0,0,0,.6),0 0 0 2px #24365A;overflow:hidden}
+.term .tb{height:46px;background:#16223A;display:flex;align-items:center;gap:9px;padding:0 18px;color:#8FA6C4;font:600 18px "Golos Text"}
+.term .tb i{width:13px;height:13px;border-radius:50%;background:#34486B}.term .tb span{margin-left:12px}
+.term .body{padding:24px 30px 18px;font:500 23px/1.5 "JetBrains Mono",monospace;min-height:520px}
+.term .q{color:#F2D3A6;white-space:pre}.term .q b{color:#fff;font-weight:500}
+.term .a{color:#7CE3B8;margin:2px 0 16px;white-space:pre}
+.ocard{position:absolute;width:520px;border-radius:26px;background:#fff;color:#0A2540;padding:26px 30px;box-shadow:0 40px 80px rgba(0,0,0,.5)}
+.ocard .oh{font-size:20px;color:#607590;font-weight:700;font-family:"JetBrains Mono",monospace}
+.ocard .on{font-size:24px;font-weight:700;margin-top:8px}
+.ocard .op{font-size:52px;font-weight:800;margin:6px 0 10px}.ocard .op small{font-size:20px;color:#607590;font-weight:600}
+.ocard .ol{display:flex;gap:12px;align-items:center;font-size:22px;font-weight:700;padding:10px 0;border-top:1px solid #E1E6EC}
+.ocard .ol .pi{width:34px;height:34px}
+.ocard .onote{font-size:16px;color:#607590;margin-top:10px;line-height:1.35}
+.mand{position:absolute;width:780px;border-radius:28px;background:#fff;color:#0A2540;padding:28px 34px 34px;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+.mand .mh{display:flex;gap:14px;align-items:center;font-size:32px;font-weight:800;margin-bottom:10px}
+.mand .mr{display:flex;justify-content:space-between;gap:20px;font-size:23px;padding:10px 0;border-top:1px solid #E1E6EC}
+.mand .mr span{color:#607590;font-weight:500}.mand .mr b{font-weight:700;text-align:right}
+.mand .lim{background:#F2D3A6;border-radius:8px;padding:0 8px}
+.gauge{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#7CE3B8 0 50%,#EDF0F3 50%);margin:56px 0 30px}
+.gauge .gl{position:absolute;left:50%;top:-12px;width:4px;height:40px;background:#0A2540;border-radius:2px}
+.gauge .glab{position:absolute;left:50%;top:30px;transform:translateX(-50%);font-size:18px;font-weight:700;white-space:nowrap}
+.gauge .gm{position:absolute;top:-8px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#0070F0;box-shadow:0 0 0 5px rgba(0,112,240,.25)}
+.gauge .gm em{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);font:700 20px "Golos Text";font-style:normal;white-space:nowrap;background:#0A2540;color:#fff;border-radius:8px;padding:3px 9px}
+.rule{position:absolute;width:800px}
+/* captions */
+#cap{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);max-width:1500px;text-align:center;font-size:33px;font-weight:600;line-height:1.3;
+  padding:12px 28px;border-radius:18px;background:rgba(5,13,26,.78);color:#fff;opacity:0;backdrop-filter:blur(6px)}
+#cap b{color:#F2D3A6;margin-right:10px}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.logo{display:flex;align-items:center;gap:26px}
+.logo .tile{width:130px;height:130px;border-radius:36px;background:#0070F0;display:grid;place-items:center;font-size:84px;font-weight:800;box-shadow:0 30px 70px rgba(0,112,240,.5)}
+.logo .word{font-size:120px;font-weight:800;letter-spacing:-.04em;display:flex}
+.logo .word span{display:inline-block}
+</style></head><body>
+<div id="bg"><div class="blob" id="b1" style="width:700px;height:700px;background:#0070F0"></div><div class="blob" id="b2" style="width:520px;height:520px;background:#F2D3A6;opacity:.18"></div><div class="blob" id="b3" style="width:600px;height:600px;background:#1A3D8A"></div></div>
+
+<!-- S1: one product, different prices -->
+<section class="scene" id="s1">
+  <div class="abs" id="s1t" style="left:0;right:0;top:92px;text-align:center"><h1 class="big">Один и тот же товар — <span class="y">разные цены</span></h1>
+    <p class="lead" style="margin-top:16px">Колонка портативная «Бас Макс» в трёх магазинах</p></div>
+  <div class="abs t3d" id="ring" style="left:960px;top:600px"></div>
+  <div class="chip dark" id="s1d" style="left:50%;top:800px"><svg class="pi" viewBox="0 0 24 24"><g class="a"><path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.4 8.4a1.4 1.4 0 0 1 0 2l-6.5 6.5a1.4 1.4 0 0 1-2 0z"/></g><g class="s"><path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.4 8.4a1.4 1.4 0 0 1 0 2l-6.5 6.5a1.4 1.4 0 0 1-2 0z"/><circle cx="7.8" cy="7.8" r="1.3"/></g></svg>
+    <div>С доставкой разница — до 1 290 ₽<small>на одну и ту же модель</small></div></div>
+  <div class="note" id="s1n" style="left:0;right:0;top:268px;text-align:center">Цены демо-магазинов Прилавка, условные</div>
+  <div class="abs t3d" id="tabs" style="left:960px;top:560px"></div>
+  <div class="abs" id="s1t2" style="left:0;right:0;top:110px;text-align:center"><h1 class="big">Сравнивать вручную — <span class="y">десяток вкладок</span></h1></div>
+</section>
+
+<!-- S2: intro -->
+<section class="scene" id="s2">
+  <div class="abs" style="left:150px;top:300px">
+    <div class="logo t3d"><div class="tile" id="tile">П</div><div class="word" id="word"></div></div>
+    <p class="lead" id="s2sub" style="margin-top:30px;font-size:42px;color:#fff;font-weight:600">ИИ-помощник для покупок</p>
+    <p class="lead" id="s2sub2" style="margin-top:12px;max-width:880px">Ищет во всех подключённых магазинах, считает итог с доставкой. Платите — вы сами.</p>
+  </div>
+  <div class="mas" id="s2m" style="left:1180px;top:240px;width:600px;height:410px"><img src="assets/idle.webp"></div>
+  <div class="bubble" id="s2b" style="left:1060px;top:700px"><b>Енот</b><span id="s2bt"></span></div>
+</section>
+
+<!-- S3: basket -->
+<section class="scene" id="s3">
+  <div class="dev t3d" id="d3"><div class="bar"><i></i><i></i><i></i><div class="url">counter.techgems.ru</div></div><img class="scr" id="i3"></div>
+  <div class="chip" id="c3a"></div>
+  <div class="chip dark" id="c3b" style="flex-direction:column;align-items:flex-start;gap:6px;padding:26px 32px">
+    <div style="font-size:22px;color:#B9CCE6;font-weight:600">Лучший план · 2 магазина</div>
+    <div style="font-size:72px;font-weight:800;letter-spacing:-.02em" class="y">8 870 ₽</div>
+    <div style="font-size:24px;font-weight:600">всё в одном магазине — 14 170 ₽</div>
+    <div style="font-size:24px;font-weight:600;color:#7CE3B8">укладывается в бюджет 15 000 ₽</div>
+  </div>
+  <div class="mas" id="m3" style="width:250px;height:170px"><img id="m3i" src="assets/search.webp"></div>
+  <div class="note" id="n3">Демо-магазины Прилавка, цены условные</div>
+</section>
+
+<!-- S4: fixed sum + YooKassa + paid -->
+<section class="scene" id="s4">
+  <div class="dev t3d" id="d4"><div class="bar"><i></i><i></i><i></i><div class="url" id="u4">counter.techgems.ru</div><span class="spd" id="spd4">×1.4</span></div><img class="scr" id="i4"></div>
+  <div class="chip" id="c4a"></div>
+  <div class="chip dark" id="c4b"></div>
+  <div class="chip" id="c4c"></div>
+  <div class="mas" id="m4" style="width:300px;height:188px"><img src="assets/delivery.webp"></div>
+</section>
+
+<!-- S5: watch + notification -->
+<section class="scene" id="s5">
+  <div class="dev t3d" id="d5"><div class="bar"><i></i><i></i><i></i><div class="url">counter.techgems.ru</div><span class="spd">×1.5</span></div><img class="scr" id="i5"></div>
+  <div class="chip" id="c5a"></div>
+  <div class="phone t3d" id="ph"><div class="in">
+    <div class="hd"><div class="av">П</div><div><b>Прилавок</b><small>бот в Telegram</small></div></div>
+    <div class="msg" id="phm"><img src="assets/deal.jpg"><p><b>Цена упала!</b> «Наушники беспроводные Звукон Air 3». Сумма зафиксирована магазином.</p>
+      <div class="btn"><svg class="pi" style="width:26px;height:26px;color:#fff" viewBox="0 0 24 24"><g class="s"><rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="M3 10h18M7 14.5h3.5"/></g></svg>Оплатить</div></div>
+    <div class="ban" id="phb"><div class="av">П</div><div><b>Прилавок</b><span>Цена упала! «Звукон Air 3»</span></div></div>
+  </div></div>
+  <div class="note" id="n5">Так выглядит уведомление бота @counterru_bot</div>
+</section>
+
+<!-- S6: shops + agents -->
+<section class="scene" id="s6">
+  <div class="abs" id="s6h" style="left:120px;top:70px"><h1 class="big" style="font-size:62px">Магазинам — <span class="y">покупатели и спрос</span></h1></div>
+  <div class="dev t3d" id="d6" style="width:1440px"><div class="bar"><i></i><i></i><i></i><div class="url">counter.techgems.ru/shop · кабинет магазина</div></div><img class="scr" id="i6"></div>
+  <div class="chip" id="c6a"></div>
+</section>
+
+<!-- S6b: agents & MCP -->
+<section class="scene" id="s6b">
+  <div class="abs" id="h6a" style="left:0;right:0;top:70px;text-align:center"><h1 class="big" style="font-size:66px">Завтра покупать будут <span class="y">ИИ-агенты</span></h1>
+    <p class="lead" style="margin-top:12px">как часть цифровой экономики</p></div>
+  <div class="abs" id="h6b" style="left:0;right:0;top:70px;text-align:center"><h1 class="big" style="font-size:60px">Прилавок уже открыт для агентов — <span class="y">MCP</span></h1></div>
+  <div class="abs" id="h6c" style="left:0;right:0;top:70px;text-align:center"><h1 class="big" style="font-size:60px">Правила задаёт <span class="y">человек</span></h1></div>
+  <svg class="abs" id="links" width="1920" height="1080" style="left:0;top:0;overflow:visible"></svg>
+  <div id="nodes"></div>
+  <div class="term" id="term"><div class="tb"><i></i><i></i><i></i><span>ИИ-агент ⇄ MCP Прилавка · запись реальной сессии</span></div><div class="body" id="termBody"></div></div>
+  <div class="ocard" id="ocard">
+    <div class="oh">Заказ PR-7BC9F523</div>
+    <div class="on">Перфоратор Вихрь П-800 · СтройДвор</div>
+    <div class="op">6 190 ₽ <small>самовывоз</small></div>
+    <div class="ol" id="ol1"></div>
+    <div class="ol" id="ol2"></div>
+    <div class="onote">Демо-магазин: оплата в симуляторе. У магазинов на ЮKassa — страница ЮKassa.</div>
+  </div>
+  <div class="mand" id="mand">
+    <div class="mh" id="mh"></div>
+    <div class="mr"><span>Товар</span><b>Перфоратор Зубр ЗП-26-900 · ИнструментПро</b></div>
+    <div class="mr"><span>Сейчас</span><b>8 990 ₽</b></div>
+    <div class="mr"><span>Лимит</span><b class="lim">8 000 ₽</b></div>
+    <div class="mr"><span>Срок</span><b>7 дней</b></div>
+    <div class="mr"><span>Оплата</span><b>сохранённая карта · через ЮKassa</b></div>
+    <div class="gauge"><div class="gl" id="gl"></div><div class="gm" id="gm"><em id="gmt">8 990 ₽</em></div><div class="glab">лимит 8 000 ₽</div></div>
+  </div>
+  <div id="rules"></div>
+  <div class="note" id="n6b" style="left:128px;top:712px">Пример правила поручения</div>
+</section>
+
+<!-- S7: proof -->
+<section class="scene" id="s7">
+  <div class="dev t3d" id="d7"><div class="bar"><i></i><i></i><i></i><div class="url">counter.techgems.ru/verify</div></div><img class="scr" id="i7"></div>
+  <div class="abs" id="s7n" style="left:1130px;top:300px">
+    <svg class="pi" viewBox="0 0 24 24" style="width:110px;height:110px;color:#fff"><g class="a"><path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/></g><g class="s"><path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></g></svg>
+    <div style="font-size:190px;font-weight:800;letter-spacing:-.05em;line-height:1"><span id="cnt">0</span><span style="color:#5F7AA0"> / 70</span></div>
+    <div style="font-size:38px;font-weight:700;margin-top:8px">автоматических проверок</div>
+    <div class="lead" style="font-size:28px;margin-top:8px">на живом сервере · протокол открыт всем</div>
+  </div>
+</section>
+
+<!-- S8: outro -->
+<section class="scene" id="s8">
+  <div class="mas" id="m8" style="left:180px;top:250px;width:700px;height:478px"><img src="assets/idle.webp"></div>
+  <div class="abs" id="s8t" style="left:1010px;top:300px">
+    <div class="logo"><div class="tile" style="width:110px;height:110px;font-size:70px;border-radius:30px">П</div><div class="word" style="font-size:104px">Прилавок</div></div>
+    <p style="font-size:54px;font-weight:800;margin-top:34px;line-height:1.15">Находим дешевле —<br><span class="y">решаете вы.</span></p>
+    <p class="lead" style="margin-top:30px;font-size:36px;color:#fff">counter.techgems.ru</p>
+    <p class="lead" style="margin-top:10px;font-size:22px">Независимый проект хакатона ЮKassa · трек «Интегратор»</p>
+    <p class="lead" style="margin-top:6px;font-size:17px;opacity:.7">Голос рассказчика — ElevenLabs · голос Енота — dialogs-ru-vits2 · музыка синтезирована для ролика</p>
+  </div>
+</section>
+
+<div id="cap"></div>
+<div id="fade"></div>
+<script src="data.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = (x) => 1 - Math.pow(1 - x, 3);                 // ease out cubic
+const eio = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const ICON = {
+  search: ['<circle cx="10.5" cy="10.5" r="6.3"/>', '<circle cx="10.5" cy="10.5" r="6.3"/><path d="m15.2 15.2 5.3 5.3"/>'],
+  cart: ['<path d="M6 6.5h14.5l-1.7 7.2a1.6 1.6 0 0 1-1.6 1.3H8z"/>', '<path d="M2.5 3.5h2.4l2.4 11.3a1.6 1.6 0 0 0 1.6 1.2h8.3a1.6 1.6 0 0 0 1.6-1.2l1.7-8.3H5.6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'],
+  lock: ['<rect x="4.5" y="10.5" width="15" height="10" rx="2.6"/>', '<rect x="4.5" y="10.5" width="15" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.2"/>'],
+  shield: ['<path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/>', '<path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/>'],
+  check: ['<circle cx="12" cy="12" r="9"/>', '<circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.6-5.8"/>'],
+  watch: ['<path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.4 8.4a1.4 1.4 0 0 1 0 2l-6.5 6.5a1.4 1.4 0 0 1-2 0z"/>', '<path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.4 8.4a1.4 1.4 0 0 1 0 2l-6.5 6.5a1.4 1.4 0 0 1-2 0z"/><circle cx="7.8" cy="7.8" r="1.3"/><path d="M13 10.5v5.2m-2.1-2.1 2.1 2.1 2.1-2.1"/>'],
+  chart: ['<path d="M4 20V13h4v7zm6 0V8h4v12zm6 0V4h4v16z"/>', '<path d="M3 20.5h18M5 20v-6.5h3V20M10.5 20V8.5h3V20M16 20V4.5h3V20"/>'],
+  card: ['<rect x="3" y="5.5" width="18" height="13" rx="2.6"/>', '<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="M3 10h18M7 14.5h3.5"/>'],
+};
+const ic = (n, st = "") => `<svg class="pi" viewBox="0 0 24 24" style="${st}">${ICON[n][0] ? `<g class="a">${ICON[n][0]}</g>` : ""}<g class="s">${ICON[n][1]}</g></svg>`;
+ICON.ok = ["", '<path d="m5 12.5 4.5 4.5L19 7.5"/>'];
+const chip = (sel, icon, text, small) => { $(sel).innerHTML = ic(icon) + `<div>${text}${small ? `<small>${small}</small>` : ""}</div>`; };
+const SPARK = '<svg viewBox="0 0 24 24"><path d="M12 1.5c.7 5.3 3.2 7.8 8.5 10.5-5.3 2.7-7.8 5.2-8.5 10.5-.7-5.3-3.2-7.8-8.5-10.5C8.8 9.3 11.3 6.8 12 1.5z" fill="#F2D3A6"/></svg>';
+
+/* ------- static content ------- */
+const CARDS = [
+  { shop: "ТехноДом", pr: "7 990 ₽", dl: "+ 299 ₽ доставка", tot: "8 289 ₽" },
+  { shop: "Аудио Плюс", pr: "7 490 ₽", dl: "доставка бесплатно", tot: "7 490 ₽", hi: 1 },
+  { shop: "Дача и Сад", pr: "8 290 ₽", dl: "+ 490 ₽ доставка", tot: "8 780 ₽" },
+];
+$("#ring").innerHTML = CARDS.map((c, i) => `<div class="pc ${c.hi ? "hi" : ""}" id="pc${i}"><div class="shop">${c.shop}</div><div class="nm">Колонка Бас Макс</div><div class="pr">${c.pr}</div><div class="dl">${c.dl}</div><div class="tot"><span>итого</span><span>${c.tot}</span></div></div>`).join("");
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const TABS = Array.from({ length: 11 }, (_, i) => ({ x: (rnd() - .5) * 1300, y: (rnd() - .5) * 520, r: (rnd() - .5) * 40, ry: (rnd() - .5) * 50, z: -400 + i * 45, d: i * .17 }));
+$("#tabs").innerHTML = TABS.map((_, i) => `<div class="win" id="w${i}"><div class="tb"><i></i><i></i><i></i><b></b><b style="background:#E7ECF3"></b></div><div class="ln p"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:55%"></div></div>`).join("");
+$("#word").innerHTML = [..."Прилавок"].map((ch) => `<span>${ch}</span>`).join("");
+chip("#c3a", "search", "Задача — своими словами", "Енот ищет сразу во всех магазинах");
+chip("#c4a", "lock", "Сумму зафиксировал магазин", "ИИ-помощник не может её изменить");
+chip("#c4b", "shield", "Тестовый магазин ЮKassa", "тестовая карта — деньги не списываются");
+chip("#c4c", "check", "Оплачено", "статус подтвердила ЮKassa магазина");
+chip("#c5a", "watch", "Купить, когда подешевеет", "сервер сам следит за ценой");
+chip("#c6a", "chart", "Спрос из поручений", "сколько людей ждут товар и по какой цене");
+const sparks = [];
+for (let i = 0; i < 7; i++) { const s = document.createElement("div"); s.className = "spark"; s.innerHTML = SPARK; document.body.insertBefore(s, $("#cap")); sparks.push(s); }
+
+/* ------- helpers ------- */
+const imgWait = [];
+function setImg(el, src) { if (el.getAttribute("src") !== src) { el.setAttribute("src", src); imgWait.push(el.decode().catch(() => {})); } }
+function clipFrame(name, lt) {  // last screencast frame shown at clip-local time lt
+  const c = DATA.clips[name], t = c.t; let lo = 0, hi = t.length - 1;
+  if (lt <= t[0]) return 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (t[m] <= lt) lo = m; else hi = m - 1; }
+  return lo + 1;
+}
+const clipSrc = (name, lt) => `clips/${name}/${String(clipFrame(name, lt)).padStart(5, "0")}.jpg`;
+function sceneAlpha(t, a, b, fi = .35, fo = .35) { return Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b)); }
+function place(el, x, y, sc = 1, extra = "") { el.style.left = x + "px"; el.style.top = y + "px"; el.style.transform = `scale(${sc}) ${extra}`; }
+function pop(el, lt, a, b = 1e9, x = 0, y = 0, z = 0) {  // spring in at a, out at b
+  const i = back(seg(lt, a, a + .55)), o = eo(seg(lt, b, b + .35));
+  el.style.opacity = Math.min(seg(lt, a, a + .2), 1 - o);
+  el.style.transform = `translate3d(${x}px, ${y + (1 - i) * 40 - o * 20}px, ${z}px) scale(${.85 + .15 * i})`;
+}
+function device(el, lt, x, y, sc, ry0, ry1, rx0 = 6, enter = 1.1) {
+  const e = eo(seg(lt, 0, enter)), drift = Math.sin(lt * .5) * 1.2;
+  el.style.left = x + "px"; el.style.top = y + "px";
+  el.style.transform = `translateZ(${lerp(-500, 0, e)}px) rotateY(${lerp(ry0, ry1, e) + drift}deg) rotateX(${lerp(rx0, 1.5, e)}deg) scale(${sc})`;
+  el.style.transformOrigin = "50% 50%";
+}
+function mascotFloat(el, lt, x, y, sc, a) {
+  const i = back(seg(lt, a, a + .7));
+  el.style.opacity = seg(lt, a, a + .25);
+  el.style.left = x + "px"; el.style.top = y + "px";
+  el.style.transform = `translateY(${Math.sin(lt * 2.1) * 8}px) rotateY(${lerp(-70, -8, i) + Math.sin(lt * 1.3) * 5}deg) rotateZ(${Math.sin(lt * 1.7) * 2}deg) scale(${sc * (.6 + .4 * i)})`;
+}
+
+/* ------- scenes ------- */
+const SC = {
+  s1: [0, 10.3], s2: [10.0, 19.9], s3: [19.6, 34.7], s4: [34.4, 53.5], s5: [53.2, 63.8], s6: [63.5, 70.8], s6b: [70.5, 94.0], s7: [93.7, 100.4], s8: [100.1, 106.0],
+};
+const U = {
+  s1(lt) {
+    $("#s1t").style.opacity = seg(lt, .2, .7) * (1 - seg(lt, 5.9, 6.3));
+    $("#s1t").style.transform = `translateY(${(1 - eo(seg(lt, .2, .9))) * 30}px)`;
+    CARDS.forEach((_, i) => {
+      const el = $("#pc" + i), a = .5 + i * .35, e = back(seg(lt, a, a + .8)), out = eio(seg(lt, 5.8, 6.6));
+      const sw = Math.sin(lt * .45) * 5;
+      el.style.opacity = seg(lt, a, a + .25) * (1 - out);
+      el.style.transform = `translate3d(${(i - 1) * 440}px, ${Math.sin(lt * 1.3 + i) * 10 - out * 300}px, ${(i === 1 ? 120 : 0) + (1 - e) * -700}px) rotateY(${-(i - 1) * 16 + sw}deg) scale(${.75 + .25 * e})`;
+      el.classList.toggle("hi", !!CARDS[i].hi && lt > 3.6);
+    });
+    $("#ring").style.transform = `translateZ(-200px) rotateX(-6deg)`;
+    pop($("#s1d"), lt, 3.8, 5.8, -300, 0);
+    $("#s1n").style.opacity = seg(lt, 1.5, 2) * (1 - seg(lt, 5.6, 6));
+    TABS.forEach((w, i) => {
+      const el = $("#w" + i), a = 6.3 + w.d, e = eo(seg(lt, a, a + .6));
+      el.style.opacity = seg(lt, a, a + .15);
+      el.style.transform = `translate3d(${w.x * e}px, ${w.y * e + (1 - e) * -500}px, ${w.z}px) rotateZ(${w.r * e + Math.sin(lt * 3 + i) * 1.5}deg) rotateY(${w.ry}deg) scale(${.55 + .25 * e})`;
+    });
+    $("#s1t2").style.opacity = seg(lt, 6.6, 7.1);
+    $("#s1t2").style.transform = `translateY(${(1 - eo(seg(lt, 6.6, 7.3))) * 30}px)`;
+  },
+  s2(lt) {
+    const f = back(seg(lt, .3, 1.2));
+    $("#tile").style.transform = `rotateY(${(1 - f) * 100}deg) scale(${.6 + .4 * f})`;
+    $("#tile").style.opacity = seg(lt, .3, .5);
+    [...$("#word").children].forEach((s, i) => { const e = back(seg(lt, .6 + i * .06, 1.2 + i * .06)); s.style.opacity = seg(lt, .6 + i * .06, .8 + i * .06); s.style.transform = `translateY(${(1 - e) * 60}px)`; });
+    for (const [id, a] of [["#s2sub", 1.5], ["#s2sub2", 2.0]]) { $(id).style.opacity = seg(lt, a, a + .4); $(id).style.transform = `translateY(${(1 - eo(seg(lt, a, a + .6))) * 20}px)`; }
+    mascotFloat($("#s2m"), lt, 1180, 230, 1, 3.6);
+    const vo = DATA.vo.l04, s = vo.at - SC.s2[0], txt = vo.text;
+    const n = Math.round(txt.length * clamp((lt - s) / (vo.dur * .92)));
+    $("#s2bt").textContent = txt.slice(0, n);
+    pop($("#s2b"), lt, s - .1, 99, 0, 0);
+  },
+  s3(lt) {
+    device($("#d3"), lt, 240, 70, .93, -16, -3);
+    setImg($("#i3"), clipSrc("ask", lt));
+    pop($("#c3a"), lt, 1.0, 5.6, 90, 840, 80); $("#c3a").style.left = "0px"; $("#c3a").style.top = "0px";
+    const ca = $("#c3b"); pop(ca, lt, 6.8, 99, 1250, 200, 150); ca.style.left = "0px"; ca.style.top = "0px";
+    mascotFloat($("#m3"), lt, 1560, 690, 1, 5.4);
+    setImg($("#m3i"), lt < 6.4 ? "assets/search.webp" : "assets/deal.webp");
+    $("#n3").style.left = "1262px"; $("#n3").style.top = "560px"; $("#n3").style.opacity = seg(lt, 7.6, 8);
+  },
+  s4(lt) {
+    device($("#d4"), lt, 240, 60, .93, 14, 3);
+    let src, url = "counter.techgems.ru", spd = "×1.4";
+    if (lt < 7.65) src = clipSrc("pay", 3.4 + lt * 1.4);
+    else if (lt < 15.33) { src = clipSrc("yookassa", (lt - 7.65) * 1.8); url = "Платёжная страница ЮKassa · тестовый магазин"; spd = "×1.8"; }
+    else { src = clipSrc("paid", lt - 15.33); spd = ""; }
+    setImg($("#i4"), src); $("#u4").textContent = url; $("#spd4").textContent = spd; $("#spd4").style.display = spd ? "" : "none";
+    // a quick 3D flip when the payment page opens / closes
+    const fl = Math.max(1 - Math.abs(lt - 7.65) / .3, 1 - Math.abs(lt - 15.33) / .3, 0);
+    $("#i4").style.filter = `brightness(${1 - fl * .5})`;
+    $("#d4").style.transform += ` rotateY(${fl * 10}deg)`;
+    const a = $("#c4a"); pop(a, lt, 4.6, 6.7, 1060, 690, 150); a.style.left = "0px"; a.style.top = "0px";
+    const b = $("#c4b"); pop(b, lt, 8.1, 15.0, 90, 700, 150); b.style.left = "0px"; b.style.top = "0px";
+    const c = $("#c4c"); pop(c, lt, 15.8, 99, 1180, 700, 150); c.style.left = "0px"; c.style.top = "0px";
+    mascotFloat($("#m4"), lt, 1520, 420, 1, 15.5);
+  },
+  s5(lt) {
+    const shift = eio(seg(lt, 3.6, 4.6));
+    device($("#d5"), lt, lerp(240, 60, shift), 70, lerp(.93, .82, shift), -12, lerp(-3, 8, shift));
+    setImg($("#i5"), clipSrc("watch", Math.min(3.0 + lt * 1.5, DATA.clips.watch.end)));
+    const a = $("#c5a"); pop(a, lt, 2.2, 6.0, 120, 830, 120); a.style.left = "0px"; a.style.top = "0px";
+    const p = eo(seg(lt, 4.0, 5.0)), ph = $("#ph");
+    ph.style.left = "1400px"; ph.style.top = "110px"; ph.style.opacity = seg(lt, 4.0, 4.3);
+    ph.style.transform = `translateX(${(1 - p) * 500}px) rotateY(${lerp(40, -12, p) + Math.sin(lt * .8) * 2}deg) rotateZ(${lerp(8, 0, p)}deg)`;
+    const bn = eo(seg(lt, 5.4, 5.9)) * (1 - eo(seg(lt, 8.2, 8.6)));
+    $("#phb").style.transform = `translateY(${(1 - bn) * -140}px)`; $("#phb").style.opacity = bn;
+    const m = back(seg(lt, 5.9, 6.6));
+    $("#phm").style.opacity = seg(lt, 5.9, 6.1); $("#phm").style.transform = `translateY(${(1 - m) * 40}px) scale(${.9 + .1 * m})`;
+    $("#n5").style.left = "1390px"; $("#n5").style.top = "990px"; $("#n5").style.opacity = seg(lt, 6.4, 6.9) * .9;
+  },
+  s6(lt) {
+    $("#s6h").style.opacity = seg(lt, .2, .6); $("#s6h").style.transform = `translateY(${(1 - eo(seg(lt, .2, .8))) * 24}px)`;
+    device($("#d6"), lt, 240, 150, .8, 14, 3);
+    setImg($("#i6"), clipSrc("cabinet", Math.min(lt * 1.3, DATA.clips.cabinet.end)));
+    const a = $("#c6a"); pop(a, lt, 3.0, 99, 1150, 860, 150); a.style.left = "0px"; a.style.top = "0px";
+  },
+  s6b(lt) { agents(lt); },
+  s7(lt) {
+    device($("#d7"), lt, -140, 120, .66, 16, 12);
+    setImg($("#i7"), clipSrc("verify", Math.min(lt, DATA.clips.verify.end)));
+    $("#s7n").style.opacity = seg(lt, .5, .9); $("#s7n").style.transform = `translateY(${(1 - eo(seg(lt, .5, 1.2))) * 30}px)`;
+    $("#cnt").textContent = Math.round(70 * eo(seg(lt, .8, 2.6)));
+  },
+  s8(lt) {
+    mascotFloat($("#m8"), lt, 160, 250, 1, .2);
+    $("#s8t").style.opacity = seg(lt, .6, 1.1); $("#s8t").style.transform = `translateX(${(1 - eo(seg(lt, .6, 1.4))) * 60}px)`;
+  },
+};
+
+/* ---- agents & MCP scene ---- */
+ICON.team = ['<circle cx="9" cy="8" r="3.5"/>', '<circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5M15.5 4.8a3.3 3.3 0 0 1 0 6.4M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7"/>'];
+ICON.bot = ['<rect x="4" y="7" width="16" height="12" rx="3.5"/>', '<rect x="4" y="7" width="16" height="12" rx="3.5"/><path d="M12 3.5V7M9 12.2v1.3M15 12.2v1.3M9.5 16.2h5M2 12.5v2.5M22 12.5v2.5"/>'];
+ICON.shop = ['<path d="M3.5 9 5 4.5h14L20.5 9z"/>', '<path d="M3.5 9 5 4.5h14L20.5 9M3.5 9a2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0M5 11.7V20h14v-8.3M10 20v-4.5h4V20"/>'];
+ICON.plug = ['<rect x="5" y="4" width="14" height="16" rx="3"/>', '<rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 9.5l2.5 2.5L9 14.5M13 14.5h3"/>'];
+const NODES = [
+  { id: "nh", x: 210, y: 400, ic: "team", t: "Человек", s: "задача и лимит" },
+  { id: "na", x: 600, y: 400, ic: "bot", t: "ИИ-агент", s: "ассистент, бот, сервис" },
+  { id: "nm", x: 990, y: 400, ic: "plug", t: "MCP Прилавка", s: "поиск · заказ · ссылка на оплату", dark: 1 },
+  { id: "ns", x: 1420, y: 250, ic: "shop", t: "Магазины", s: "каталоги, цены, доставка" },
+  { id: "ny", x: 1420, y: 560, ic: "shield", t: "ЮKassa", s: "оплата и чеки" },
+];
+$("#nodes").innerHTML = NODES.map((n) => `<div class="node ${n.dark ? "dark" : ""}" id="${n.id}">${ic(n.ic, n.dark ? "color:#fff" : "")}${n.t}<small>${n.s}</small></div>`).join("");
+const EDGES = [["nh", "na"], ["na", "nm"], ["nm", "ns"], ["nm", "ny"]];
+const cx = (n) => n.x + 125, cy = (n) => n.y + 100;
+$("#links").innerHTML = EDGES.map(([a, b], i) => { const A = NODES.find((n) => n.id === a), B = NODES.find((n) => n.id === b);
+  const x1 = cx(A) + 125, y1 = cy(A), x2 = cx(B) - 125, y2 = cy(B), mx = (x1 + x2) / 2;
+  return `<path id="e${i}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4" stroke-dasharray="10 12"/><circle id="p${i}" r="9" fill="#F2D3A6"/>`; }).join("");
+const TERM = [
+  ["find_offers", '{"query": "перфоратор Вихрь П-800"}', "СтройДвор 6 190 ₽ · ИнструментПро 6 490 ₽"],
+  ["compare_offers", "[SD-3, p-100]", "дешевле с получением: СтройДвор — 6 190 ₽"],
+  ["checkout", '{"shop_id": "strojdvor-6265", "items": [SD-3 × 1]}', "PR-7BC9F523 · 6 190 ₽ · cart_hash 5ae79535…"],
+  ["payment_init", '{"order_id": "PR-7BC9F523", "cart_hash": "5ae7…"}', "confirmation_url → человеку"],
+];
+$("#ol1").innerHTML = ic("lock") + "Сумму зафиксировал магазин";
+$("#ol2").innerHTML = ic("team") + "Ссылка на оплату — человеку";
+$("#mh").innerHTML = ic("watch", "width:46px;height:46px") + "Поручение";
+const RULES = [["watch", "Цена выше лимита — ждём", "сервер сам проверяет цену"], ["check", "Цена ≤ 8 000 ₽ — покупка проходит сама", "оплата сохранённой картой через ЮKassa"],
+  ["lock", "Дороже лимита — никогда", "лимит, товар и срок фиксированы"], ["shield", "Выдать поручение может только человек", "агент — лишь сообщить о цене"]];
+$("#rules").innerHTML = RULES.map(([i, t, s2], k) => `<div class="chip rule ${k === 1 ? "dark" : ""}" id="r${k}">${ic(i)}<div>${t}<small>${s2}</small></div></div>`).join("");
+function fadeTitle(id, lt, a, b) { const el = $(id); el.style.opacity = Math.min(seg(lt, a, a + .4), 1 - seg(lt, b - .4, b)); el.style.transform = `translateY(${(1 - eo(seg(lt, a, a + .7))) * 24}px)`; }
+function agents(lt) {
+  const A = 5.9, B = 14.8;  // phases: diagram · terminal · rules
+  fadeTitle("#h6a", lt, .3, A); fadeTitle("#h6b", lt, A, B); fadeTitle("#h6c", lt, B, 99);
+  const outA = eio(seg(lt, A - .4, A + .2));
+  NODES.forEach((n, i) => { const el = $("#" + n.id), a = .5 + i * .35, e = back(seg(lt, a, a + .6));
+    el.style.left = n.x + "px"; el.style.top = n.y + "px"; el.style.opacity = seg(lt, a, a + .2) * (1 - outA);
+    el.style.transform = `perspective(1400px) translateY(${Math.sin(lt * 1.4 + i) * 6 - outA * 60}px) rotateY(${(1 - e) * -50}deg) scale(${(.7 + .3 * e) * (1 - outA * .2)})`; });
+  EDGES.forEach((_, i) => { const p = $("#e" + i), c = $("#p" + i), a = 1.0 + i * .35, on = seg(lt, a, a + .4) * (1 - outA);
+    p.style.opacity = on; p.style.strokeDashoffset = -lt * 60; const L = p.getTotalLength(), k = ((lt * .55 + i * .23) % 1);
+    const pt = p.getPointAtLength(L * k); c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.style.opacity = on; });
+  // terminal: the real session
+  const tIn = eo(seg(lt, A, A + .6)), tOut = eio(seg(lt, B - .4, B + .2)), term = $("#term");
+  term.style.left = "120px"; term.style.top = "210px"; term.style.opacity = seg(lt, A, A + .3) * (1 - tOut);
+  term.style.transform = `perspective(1800px) translateZ(${(1 - tIn) * -300}px) rotateY(${lerp(18, 6, tIn) + Math.sin(lt * .6) * 1.2}deg)`;
+  let html = "";
+  TERM.forEach(([tool, args, ans], i) => { const a = A + .7 + i * 1.95; if (lt < a) return;
+    const full = `→ ${tool}(${args})`, n = Math.round(full.length * clamp((lt - a) / .9));
+    html += `<div class="q">${esc(full.slice(0, n)).replace(tool, `<b>${tool}</b>`)}</div>`;
+    if (lt > a + 1.15) html += `<div class="a" style="opacity:${seg(lt, a + 1.15, a + 1.4)}">← ${esc(ans)}</div>`; });
+  $("#termBody").innerHTML = html;
+  const oc = $("#ocard"); pop(oc, lt, A + 6.3, B - .4, 1290, 300, 120); oc.style.left = "0px"; oc.style.top = "0px";
+  $("#ol1").style.opacity = seg(lt, A + 6.8, A + 7.1); $("#ol2").style.opacity = seg(lt, A + 7.9, A + 8.2);
+  // rules
+  const md = $("#mand"); pop(md, lt, B + .3, 99, 120, 210, 80); md.style.left = "0px"; md.style.top = "0px";
+  const drop = eio(seg(lt, B + 4.0, B + 5.6));  // «what if the price falls» — the rule, not a forecast
+  const price = lerp(8990, 7900, drop), pos = clamp(.5 + (price - 8000) / 4000, .05, .95);
+  $("#gm").style.left = pos * 100 + "%"; $("#gmt").textContent = (drop > 0 ? "если " : "") + (Math.round(price / 10) * 10).toLocaleString("ru-RU").replace(/[, ]/g, " ") + " ₽";
+  $("#gm").style.background = price <= 8000 ? "#00A07A" : "#0070F0";
+  RULES.forEach((_, k) => { const el = $("#r" + k); pop(el, lt, B + 1.2 + k * 1.9, 99, 990, 215 + k * 140, 120); el.style.left = "0px"; el.style.top = "0px"; });
+  $("#n6b").style.opacity = seg(lt, B + 1, B + 1.4) * .9;
+}
+
+/* sparkles around Енот when he is on screen */
+const SPOS = { s2: [1180, 230, 600, 410], s8: [160, 250, 700, 478] };
+function updSparks(t) {
+  let box = null, k = 0;
+  for (const s of ["s2", "s8"]) { const [a, b] = SC[s]; if (t > a + 3.6 * (s === "s2") && t < b) { box = SPOS[s]; k = sceneAlpha(t, a, b); } }
+  sparks.forEach((el, i) => {
+    if (!box) { el.style.opacity = 0; return; }
+    const ang = i / sparks.length * Math.PI * 2 + t * .35, rx = box[2] * .62, ry = box[3] * .66;
+    const tw = .5 + .5 * Math.sin(t * 3.1 + i * 1.7);
+    el.style.left = box[0] + box[2] / 2 + Math.cos(ang) * rx - 17 + "px"; el.style.top = box[1] + box[3] / 2 + Math.sin(ang) * ry - 17 + "px";
+    el.style.opacity = k * tw; el.style.transform = `scale(${.5 + tw * .7}) rotate(${t * 40 + i * 30}deg)`;
+  });
+}
+
+window.render = async function (t) {
+  imgWait.length = 0;
+  $("#b1").style.transform = `translate(${200 + Math.sin(t * .13) * 300}px, ${-150 + Math.cos(t * .11) * 120}px)`;
+  $("#b2").style.transform = `translate(${1300 + Math.cos(t * .09) * 250}px, ${500 + Math.sin(t * .12) * 160}px)`;
+  $("#b3").style.transform = `translate(${900 + Math.sin(t * .07) * 400}px, ${700 + Math.cos(t * .1) * 100}px)`;
+  for (const [id, [a, b]] of Object.entries(SC)) {
+    const el = document.getElementById(id), al = sceneAlpha(t, a, b);
+    el.style.opacity = al; el.style.visibility = al > 0 ? "visible" : "hidden";
+    if (al > 0) U[id](t - a);
+  }
+  updSparks(t);
+  // captions
+  const cur = Object.values(DATA.vo).find((v) => t >= v.at - .05 && t <= v.at + v.dur + .25);
+  const cap = $("#cap");
+  if (cur) { cap.innerHTML = (cur.who === "enot" ? "<b>Енот:</b>" : "") + (cur.cap || cur.text); cap.style.opacity = Math.min(seg(t, cur.at - .05, cur.at + .15), 1 - seg(t, cur.at + cur.dur + .05, cur.at + cur.dur + .25)); }
+  else cap.style.opacity = 0;
+  $("#fade").style.opacity = Math.max(1 - seg(t, 0, .6), seg(t, 105.1, 106));
+  await Promise.all(imgWait);
+};
+</script>
+</body></html>

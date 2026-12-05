@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Расширение Прилавка — проверка цены в любом магазине</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css">
+<style>
+.ext{max-width:1040px;padding-bottom:20px}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;padding:5vh 0 24px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+.lead{font-size:17px;color:var(--ink-2);max-width:60ch}
+.mock{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh-2);overflow:hidden}
+.mock .h{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--primary);color:#fff;font-weight:600}
+.mock .h i{width:22px;height:22px;border-radius:6px;background:#fff;color:var(--primary);display:grid;place-items:center;font-style:normal;font-weight:700}
+.mock .b{padding:12px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.steps li:before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--primary-50);color:var(--primary-600);display:grid;place-items:center;font-weight:700}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:860px){.g3{grid-template-columns:1fr}}
+.g3 .card{padding:16px}
+code{font:13px var(--f-m);background:var(--surface-2);padding:2px 6px;border-radius:6px}
+section{margin-bottom:28px}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/extension" class="on"><span class="lg">Расширение</span><span class="xs">Расширение</span></a><a href="/merchant"><span class="lg">Магазинам</span><span class="xs">Магазины</span></a></nav>
+  <span class="sp"></span>
+</div></header>
+<main class="wrap ext">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Расширение для браузера</p>
+      <h1>Видите товар в любом магазине — сразу узнаёте, не переплачиваете ли</h1>
+      <p class="lead">Откройте страницу товара на любом сайте. Расширение найдёт название и цену и проверит, можно ли купить этот товар дешевле в магазинах на ЮKassa, подключённых к Прилавку. Недавние просмотры появятся подсказками на главной Прилавка.</p>
+      <div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+        <a class="btn btn-p btn-lg" href="/static/prilavok-extension.zip" download id="dl">Скачать расширение (.zip)</a>
+        <a class="btn btn-s btn-lg" href="#install">Как установить</a>
+      </div>
+      <p class="muted small" id="ver"></p>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="h"><i>П</i>Нашли дешевле</div>
+      <div class="b">Дешевле в «СтройДвор (демо)»: 6 190 ₽ вместо 6 990 ₽, экономия 800 ₽. Итого 6 190 ₽ с самовывозом.
+        <p class="muted small">Пример карточки на странице магазина. Сравнение только с магазинами, подключёнными к Прилавку.</p></div>
+    </div>
+  </section>
+
+  <section class="g3">
+    <div class="card"><b>Тот же товар — точное сравнение</b><p class="muted">Сравниваем по модели: «П-800», «HR2470», «ЗП-26-900». Если модификация отличается (например, «ЭК»), предупреждаем.</p></div>
+    <div class="card"><b>Похожие — честно</b><p class="muted">Если такой модели нет, не выдаём похожий товар за тот же: показываем, где цена среди похожих.</p></div>
+    <div class="card"><b>Приватность</b><p class="muted">Отправляем только название, цену и валюту. Адрес страницы и сайт не уходят на сервер. История — только в вашем браузере.</p></div>
+  </section>
+
+  <section id="install">
+    <h2>Как установить (Chrome, Яндекс Браузер, Edge)</h2>
+    <ol class="steps">
+      <li><span>Скачайте архив и распакуйте его в любую папку.</span></li>
+      <li><span>Откройте страницу расширений: <code>chrome://extensions</code> (в Яндекс Браузере — <code>browser://tune</code>, в Edge — <code>edge://extensions</code>).</span></li>
+      <li><span>Включите «Режим разработчика» и нажмите «Загрузить распакованное расширение». Выберите распакованную папку.</span></li>
+      <li><span>Откроется страница настроек: прочитайте, что отправляется, и включите «Проверять цены на страницах товаров».</span></li>
+      <li><span>Откройте страницу товара в любом магазине. Если товар найден, в правом нижнем углу появится карточка Прилавка, а на значке — сумма экономии.</span></li>
+    </ol>
+    <p class="muted small">Публикации в магазине расширений Chrome пока нет: это проект хакатона, расширение ставится вручную.</p>
+  </section>
+
+  <section>
+    <h2>Где работает</h2>
+    <p class="muted">На страницах товаров, где магазин публикует данные о товаре для поисковиков (schema.org Product или Open Graph) — так делает большинство интернет-магазинов. На страницах без таких данных расширение молчит и ничего не отправляет. Проверено автоматическими тестами на страницах с JSON-LD, микроразметкой, Open Graph, на одностраничном магазине и на странице с вредоносным названием товара — <a href="/verify">протокол проверки</a>.</p>
+  </section>
+</main>
+<footer data-eco></footer>
+<script src="/static/common.js"></script>
+<script>
+fetch("/static/prilavok-extension.json").then((r) => r.ok ? r.json() : null).then((m) => {
+  if (m) document.getElementById("ver").textContent = `Версия ${m.version} · ${m.size_kb} КБ · собрано ${new Date(m.built_at * 1000).toLocaleString("ru-RU")} · SHA-256 ${m.sha256.slice(0, 16)}…`;
+}).catch(() => {});
+</script>
+</body></html>

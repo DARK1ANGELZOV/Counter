@@ -1,0 +1,82 @@
+"use strict";
+/* Service worker: settings, consent, the local list of recently viewed products and the price-check call.
+   Sent to Prilavok: product name, price and currency only. Page address and site are never sent.
+   Recently viewed products stay in this browser (chrome.storage.local). */
+const DEFAULTS = { enabled: false, bridge: true, apiBase: "https://counter.techgems.ru", excluded: [] };
+const RECENT_MAX = 20;
+const CACHE_MS = 30 * 60 * 1000;
+
+const getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
+const setSettings = async (patch) => { const s = { ...(await getSettings()), ...patch }; await chrome.storage.local.set({ settings: s }); return s; };
+const getRecent = async () => (await chrome.storage.local.get("recent")).recent || [];
+
+chrome.runtime.onInstalled.addListener((d) => {
+  if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("options.html?welcome=1") });
+});
+
+async function remember(product, domain, url, result) {
+  const recent = (await getRecent()).filter((r) => !(r.name === product.name && r.domain === domain));
+  recent.unshift({ name: product.name, price: product.price, currency: product.currency, domain, url, ts: Date.now(),
+    verdict: result?.verdict?.code || null, saving: result?.verdict?.saving || null });
+  await chrome.storage.local.set({ recent: recent.slice(0, RECENT_MAX) });
+}
+
+async function check(product, domain, url, tabId) {
+  const s = await getSettings();
+  if (!s.enabled) return { disabled: true };
+  if (s.excluded.includes(domain)) return { excluded: true };
+  if (product.currency !== "RUB") {  // nothing to compare with: do not send anything
+    return { result: { level: "none", exact: [], similar: null, scope: "Магазины Прилавка продают в рублях.",
+      verdict: { code: "unsupported_currency", text: "Цена не в рублях: сравнение не выполняется." } }, apiBase: s.apiBase };
+  }
+  const key = `c:${product.name}|${product.price}|${product.currency}`;
+  const cached = (await chrome.storage.session.get(key))[key];
+  let result;
+  if (cached && Date.now() - cached.ts < CACHE_MS) result = cached.result;
+  else {
+    try {
+      const r = await fetch(`${s.apiBase.replace(/\/$/, "")}/api/ext/check`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...(s.testMode ? { "X-Prilavok-Test": "1" } : {}) },
+        body: JSON.stringify({ name: product.name, price: product.price, currency: product.currency }),
+      });
+      if (r.status === 429) return { error: "Слишком много проверок подряд, попробуйте через минуту" };
+      if (!r.ok) return { error: `Прилавок недоступен (код ${r.status})` };
+      result = await r.json();
+      await chrome.storage.session.set({ [key]: { ts: Date.now(), result } });
+    } catch (e) {
+      return { error: "Нет связи с Прилавком" };
+    }
+  }
+  await remember(product, domain, url, result);
+  if (tabId != null) {
+    const v = result.verdict?.code;
+    const txt = v === "cheaper_in_prilavok" ? "−" + Math.round(Number(result.verdict.saving)) : v === "cheaper_here" ? "✓" : "";
+    chrome.action.setBadgeText({ tabId, text: txt.length > 4 ? txt.slice(0, 4) : txt });
+    chrome.action.setBadgeBackgroundColor({ tabId, color: v === "cheaper_in_prilavok" ? "#0070F0" : "#008A68" });
+  }
+  return { result, apiBase: s.apiBase };
+}
+
+// Voice: the microphone works on the Prilavok page (a tab), not inside the extension popup.
+async function openVoice() {
+  const s = await getSettings();
+  chrome.tabs.create({ url: `${s.apiBase.replace(/\/$/, "")}/?voice=1` });
+}
+chrome.commands?.onCommand.addListener((cmd) => { if (cmd === "ask-enot") openVoice(); });
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  (async () => {
+    if (msg.type === "check") return reply(await check(msg.product, msg.domain, msg.url, sender.tab?.id));
+    if (msg.type === "settings") return reply(await getSettings());
+    if (msg.type === "voice") { await openVoice(); return reply(true); }
+    if (msg.type === "set-settings") return reply(await setSettings(msg.patch || {}));
+    if (msg.type === "recent") return reply(await getRecent());
+    if (msg.type === "clear-recent") { await chrome.storage.local.set({ recent: [] }); await chrome.storage.session.clear(); return reply(true); }
+    if (msg.type === "exclude") {
+      const s = await getSettings();
+      return reply(await setSettings({ excluded: [...new Set([...s.excluded, msg.domain])] }));
+    }
+    reply(null);
+  })();
+  return true;
+});

@@ -1,0 +1,54 @@
+# /etc/systemd/system/prilavok.service — the web app + MCP endpoint + background worker (one process).
+# Installed by deploy/install.sh. Code is read-only for the service; only data/ and report dirs are writable.
+[Unit]
+Description=Prilavok — shopping across YooKassa shops (web, MCP, worker)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=exec
+User=prilavok
+Group=prilavok
+WorkingDirectory=/opt/prilavok
+EnvironmentFile=/opt/prilavok/.env
+Environment=PRILAVOK_ENV=production PRILAVOK_ENV_FILE= PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# '+' runs as root: files left by root-run maintenance (make verify / bench) must stay writable for the service
+ExecStartPre=+/bin/chown -R prilavok:prilavok /opt/prilavok/data /opt/prilavok/docs/results /opt/prilavok/docs/screens /opt/prilavok/voice_assets
+# the database holds buyers' personal data: no access for other users of the host
+ExecStartPre=+/bin/chmod -R o-rwx /opt/prilavok/data
+# --no-access-log: uvicorn would log raw paths with session ids; the app writes its own access log (route templates)
+ExecStart=/opt/prilavok/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 18990 \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log --timeout-graceful-shutdown 20
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prilavok/data /opt/prilavok/docs/results /opt/prilavok/docs/screens /opt/prilavok/voice_assets
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+UMask=0027
+LimitNOFILE=8192
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

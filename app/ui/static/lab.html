@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Прилавок — метрики и эксперименты</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css"><link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/merchant"><span class="lg">Магазинам</span><span class="xs">Магазины</span></a><a href="/lab" class="on"><span class="lg">Для команды</span><span class="xs">Команда</span></a><a href="/experiment"><span class="lg">Эксперимент</span><span class="xs">A/B</span></a></nav>
+  <span class="sp"></span><span class="muted small" id="upd"></span>
+  <button class="btn btn-s btn-sm" id="refresh" aria-label="Обновить"><span class="lg">Обновить</span><span class="xs">↻</span></button>
+</div></header>
+
+<main class="wrap lab">
+  <section class="intro">
+    <h1>Что показывают данные</h1>
+    <p class="muted">Все цифры считаются из событий продукта на этом сервере. Тестовые прогоны (бенчмарк, red team, проверки магазинов) в метрики не попадают. <b>Оплаты в демо-магазинах проходят через симулятор: это не деньги и не ЮKassa.</b></p>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="g2">
+    <div class="card pad"><h3>Воронка покупателя</h3><div id="funnel"></div><p class="muted small">Доля сессий, дошедших до этапа. Сессия = вкладка покупателя или MCP-клиент.</p></div>
+    <div class="card pad"><h3>Время и качество</h3><div id="times"></div></div>
+  </section>
+
+  <section class="g2">
+    <div class="card pad"><h3>Магазины</h3><div id="perShop"></div></div>
+    <div class="card pad"><h3>Каналы заказов</h3><div id="perChannel"></div><h3 style="margin-top:18px">Оборот</h3><div id="turnover"></div></div>
+  </section>
+
+  <section class="card pad">
+    <div class="row"><h3 style="margin:0">A/B-эксперимент: сам ищу и покупаю vs Прилавок</h3><span class="sp"></span><a class="btn btn-ai btn-sm" href="/experiment">Провести с участником</a></div>
+    <div id="exp"></div>
+  </section>
+
+  <section class="card pad">
+    <h3>Экономия: вызовы MCP ЮKassa и токены ИИ</h3>
+    <p class="muted small">У каждого аккаунта MCP ЮKassa ограниченный лимит, а ИИ-агент платит за каждый токен ответа инструмента. Ниже — измеренные значения, не оценки.</p>
+    <div id="eco"></div>
+  </section>
+
+  <section class="card pad">
+    <h3>Экономика: расчёт по вашим допущениям</h3>
+    <p class="muted small">Полей по умолчанию нет: каждое значение вводите сами или подставляйте измеренное здесь (кнопка «из данных»). Результат — арифметика от ваших допущений, а не прогноз.</p>
+    <div class="calc">
+      <label>Сессий покупателей в месяц<input class="input" id="c_sessions" type="number" min="0"></label>
+      <label>Конверсия сессия → оплата, %<span class="fill" data-fill="conv">из данных</span><input class="input" id="c_conv" type="number" min="0" max="100" step="0.1"></label>
+      <label>Средний чек, ₽<span class="fill" data-fill="check">из данных</span><input class="input" id="c_check" type="number" min="0"></label>
+      <label>Комиссия ЮKassa, % <span class="muted small">(по тарифу магазина)</span><input class="input" id="c_fee" type="number" min="0" step="0.01"></label>
+      <label>Доля заказов, которых без Прилавка не было бы, %<input class="input" id="c_incr" type="number" min="0" max="100"></label>
+    </div>
+    <div id="calcOut" class="calc-out"></div>
+  </section>
+
+  <section class="g2">
+    <div class="card pad"><h3>Безопасность платежей</h3><div id="redteam"></div></div>
+    <div class="card pad"><h3>Коммерческий бенчмарк</h3><div id="bench"></div></div>
+  </section>
+
+  <section class="g2">
+    <div class="card pad"><h3>Журнал вызовов (MCP и инструменты)</h3><div id="audit" class="log"></div></div>
+    <div class="card pad"><h3>Последние события аналитики</h3><div id="events" class="log"></div></div>
+  </section>
+</main>
+<footer data-eco></footer>
+<script src="/static/common.js"></script><script src="/static/lab.js"></script>
+</body></html>
