@@ -38,7 +38,9 @@ STATE = WorkerState()
 def _jobs() -> list[tuple[str, Callable[[], object]]]:
     from app import tg
     from app.orders import watch
-    return [("watch.check_all", watch.check_all), ("tg.remind_unpaid", tg.remind_unpaid)]
+    from app.payments import sync
+    return [("payments.sync_open", sync.sync_open), ("watch.check_all", watch.check_all),
+            ("tg.remind_unpaid", tg.remind_unpaid)]
 
 
 async def run_once() -> None:

@@ -250,6 +250,11 @@ MIGRATIONS: list[tuple[int, str]] = [
         CREATE INDEX IF NOT EXISTS saved_methods_buyer ON saved_methods(buyer_id, shop_id);
         CREATE INDEX IF NOT EXISTS webhook_events_shop ON webhook_events(shop_id, received_at);
     """),
+    (3, """
+        -- the worker's reconciliation (app/payments/sync.py) reads the oldest open items every tick
+        CREATE INDEX IF NOT EXISTS attempts_open ON payment_attempts(status, updated_at);
+        CREATE INDEX IF NOT EXISTS refunds_open ON refunds(status, updated_at);
+    """),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
