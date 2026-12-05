@@ -6,8 +6,9 @@ someone retries. Each tick the worker re-reads the oldest open items through the
 would trigger (`payment_finish`, `reconcile_attempt`, `refunds.refresh`/`reconcile`), so every money rule
 applies unchanged: the amount and trace token are checked, nothing is ever created, only read.
 
-Bounded: at most MAX_PER_TICK MCP reads per tick, an item is re-checked at most every RECHECK_S, and payments
-older than MAX_AGE_S are left to the operator (YooKassa cancels unpaid payments long before that).
+Bounded, because MCP calls are a shared budget: at most MAX_PER_TICK reads per tick, and an item is re-checked
+after a third of its age (at least RECHECK_S, at most MAX_RECHECK_S): a fresh payment every few minutes, a day-old
+one every few hours. Payments older than MAX_AGE_S are left to the operator.
 """
 from __future__ import annotations
 
@@ -20,9 +21,10 @@ from app.errors import PrilavokError, UpstreamError
 
 log = logging.getLogger("prilavok.sync")
 
-MAX_PER_TICK = 20
+MAX_PER_TICK = 10
 MIN_AGE_S = 120          # give the buyer and the webhook a head start
 RECHECK_S = 300
+MAX_RECHECK_S = 6 * 3600
 MAX_AGE_S = 3 * 24 * 3600
 
 
@@ -43,11 +45,12 @@ def open_items(t: float | None = None) -> dict[str, list[dict[str, Any]]]:
             "SELECT * FROM payment_attempts WHERE status='unknown' ORDER BY updated_at LIMIT ?", (MAX_PER_TICK,)).fetchall()
         pending = conn.execute(
             "SELECT * FROM payment_attempts WHERE status='pending' AND (payment_id IS NOT NULL OR kind='invoice') "
-            "AND created_at < ? AND created_at > ? AND updated_at < ? ORDER BY updated_at LIMIT ?",
-            (t - MIN_AGE_S, t - MAX_AGE_S, t - RECHECK_S, MAX_PER_TICK)).fetchall()
+            "AND created_at < ? AND created_at > ? AND updated_at < ? - MAX(?, MIN((? - created_at) / 3, ?)) "
+            "ORDER BY updated_at LIMIT ?",
+            (t - MIN_AGE_S, t - MAX_AGE_S, t, RECHECK_S, t, MAX_RECHECK_S, MAX_PER_TICK)).fetchall()
         refunds = conn.execute(
-            "SELECT * FROM refunds WHERE status IN ('unknown','pending') AND updated_at < ? ORDER BY updated_at LIMIT ?",
-            (t - MIN_AGE_S, MAX_PER_TICK)).fetchall()
+            "SELECT * FROM refunds WHERE status IN ('unknown','pending') AND updated_at < ? - MAX(?, MIN((? - created_at) / 3, ?)) "
+            "ORDER BY updated_at LIMIT ?", (t, MIN_AGE_S, t, MAX_RECHECK_S, MAX_PER_TICK)).fetchall()
     return {"unknown": [dict(r) for r in unknown], "pending": [dict(r) for r in pending],
             "refunds": [dict(r) for r in refunds]}
 

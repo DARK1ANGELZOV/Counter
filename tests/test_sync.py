@@ -110,3 +110,16 @@ def test_pending_refund_settled_by_the_worker(paid: dict[str, Any]) -> None:
         x["status"] = "succeeded"
     age_everything(sync.MIN_AGE_S + 1)
     assert sync.sync_open()["settled"] == 1 and order_status(paid["oid"]) == "refunded"
+
+
+def test_recheck_backs_off_with_age_and_ticks_are_bounded(env: dict[str, Any]) -> None:
+    """MCP calls are a shared budget: old open payments are read every few hours, at most MAX_PER_TICK a tick."""
+    for _ in range(sync.MAX_PER_TICK + 3):
+        new_order(env)
+    age_everything(24 * 3600)                            # a day old, last checked a day ago
+    assert sync.sync_open()["checked"] == sync.MAX_PER_TICK
+    assert sync.sync_open()["checked"] == 3              # the rest; the first ten wait
+    assert sync.sync_open()["checked"] == 0
+    with db.connect() as conn:                           # an hour later a day-old payment is still not due (8 h)
+        conn.execute("UPDATE payment_attempts SET updated_at=updated_at-3600")
+    assert sync.sync_open()["checked"] == 0
