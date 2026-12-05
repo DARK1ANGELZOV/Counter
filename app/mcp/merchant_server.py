@@ -37,8 +37,8 @@ server = MCPServer(name="prilavok", title="Прилавок", instructions=INSTR
 def _ann(title: str, *, read_only: bool, idempotent: bool = True, destructive: bool = False) -> ToolAnnotations:
     """Standard MCP hints for client agents: what is safe to call freely and what changes state.
     closed world: every tool works only with Prilavok's own catalog and the shops' YooKassa."""
-    return ToolAnnotations(title=title, readOnlyHint=read_only, idempotentHint=idempotent,
-                           destructiveHint=destructive, openWorldHint=False)
+    return ToolAnnotations(title=title, read_only_hint=read_only, idempotent_hint=idempotent,
+                           destructive_hint=destructive, open_world_hint=False)
 
 
 ANN: dict[str, ToolAnnotations] = {
