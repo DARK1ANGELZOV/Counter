@@ -234,6 +234,11 @@ def reconcile(rid: int) -> dict[str, Any]:
     res = gateway_for(r["shop_id"]).call("get_refunds_list", {"payment_id": r["payment_id"], "limit": 100})
     hit = next((x for x in res.get("items", []) if r["trace"] in (x.get("description") or "")), None)
     if hit is None:
+        from app.config import get_settings
+        if now() - r["updated_at"] < get_settings().pending_unknown_grace_s and r["status"] == "unknown":
+            # YooKassa lists a new refund with a delay: releasing the request now could let an operator approve it
+            # again and refund twice. Stay «unknown» (it blocks a second refund); the worker checks again.
+            return view(r)
         _update(rid, status="failed", note="после таймаута возврат в ЮKassa не найден — можно одобрить заново")
         with connect() as conn:
             conn.execute("UPDATE refunds SET status='requested' WHERE id=?", (rid,))

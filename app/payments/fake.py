@@ -25,6 +25,9 @@ class FakeGateway:
         self.refund_calls: list[dict[str, Any]] = []
         self.timeout_after_refund = False
         self.refund_status = "succeeded"
+        # YooKassa lists a new payment or refund with a delay: the lists omit the N newest items
+        self.refunds_list_lag = 0
+        self.payments_list_lag = 0
         self.invoices: dict[str, dict[str, Any]] = {}
 
     def list_tools(self) -> list[dict[str, Any]]:
@@ -65,7 +68,8 @@ class FakeGateway:
                 raise UpstreamError("not found")
             return dict(self.payments[a["id"]])
         if tool == "get_payments_list":
-            return {"items": list(self.payments.values())}
+            listed = list(self.payments.values())
+            return {"items": listed[:len(listed) - self.payments_list_lag] if self.payments_list_lag else listed}
         if tool == "create_refund":
             if a["payment_id"] not in self.payments:
                 raise UpstreamError("payment not found")
@@ -83,7 +87,8 @@ class FakeGateway:
                 raise UpstreamError("refund not found")
             return dict(self.refunds[a["id"]])
         if tool == "get_refunds_list":
-            return {"items": [dict(r) for r in self.refunds.values() if r["payment_id"] == a.get("payment_id")]}
+            listed = [dict(r) for r in self.refunds.values() if r["payment_id"] == a.get("payment_id")]
+            return {"items": listed[:len(listed) - self.refunds_list_lag] if self.refunds_list_lag else listed}
         if tool == "get_receipts" and a.get("refund_id"):
             rf = self.refunds.get(a["refund_id"])
             if not rf or not rf.get("receipt"):

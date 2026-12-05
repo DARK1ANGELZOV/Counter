@@ -164,3 +164,15 @@ def test_lagging_refund_list_cannot_allow_over_refund(paid: dict[str, Any], monk
     with pytest.raises((MandateViolation, ValidationFailed, InvalidState)):
         refunds.approve(rid, "operator")
     assert len(paid["gw"].refund_calls) == 1
+
+
+def test_timeout_with_lagging_list_never_refunds_twice(paid: dict[str, Any]) -> None:
+    """create_refund timed out and YooKassa does not list the refund yet: the request must not be released."""
+    gw = paid["gw"]
+    gw.timeout_after_refund, gw.refunds_list_lag = True, 1
+    r = refunds.request(paid["order"]["order_id"], BUYER, [{"offer_id": "a1", "quantity": 1}], "")
+    assert refunds.approve(r["id"], "operator")["status"] == "unknown"
+    with pytest.raises(InvalidState):
+        refunds.approve(r["id"], "operator")          # a second approval would refund twice
+    gw.refunds_list_lag = 0
+    assert refunds.reconcile(r["id"])["status"] == "succeeded" and len(gw.refund_calls) == 1
