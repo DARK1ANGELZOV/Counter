@@ -1230,6 +1230,9 @@ def voice_checks(pw: Any) -> None:
             t_wake = time.monotonic() - t0
             pg.wait_for_function("document.querySelector('#enot').dataset.state === 'speak'", timeout=240000)
             t_answer = time.monotonic() - t0
+            # the fake microphone loops the recording: it may say «Енот» again while the answer is spoken, and the
+            # assistant rightly hears it. One command → one recognition is counted up to the answer.
+            stt_for_command = net["stt"]
             spoken = pg.inner_text("#enotText")
             shot1 = shot(pg, f"{cid.lower()}_answer")
             pg.wait_for_function("document.querySelector('#enot').dataset.state !== 'speak'", timeout=60000)
@@ -1237,7 +1240,7 @@ def voice_checks(pw: Any) -> None:
             cards = pg.locator(".results .oc .nm").all_inner_texts()
             dists = pg.locator(".results .oc .dist").all_inner_texts()
             reply = pg.locator("#convo .m.a").last.inner_text()
-            need(net["stt"] == 1, f"запросов распознавания: {net['stt']}")
+            need(stt_for_command == 1, f"запросов распознавания до ответа: {stt_for_command}")
             need("перфоратор" in bubble.lower(), f"распознано: {bubble}")
             need(cards and all("DeWalt" in c for c in cards), f"карточки: {cards}")
             need(dists and all("км" in x for x in dists), f"расстояния: {dists}")
