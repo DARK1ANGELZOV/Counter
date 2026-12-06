@@ -230,7 +230,17 @@ WATCH_NOT_ASKED = {"code": "NOT_REQUESTED",
                               "Поручение создаётся, только если покупатель сам попросит сообщить о снижении цены."}
 
 
+_EMPTY = {"none", "null", "undefined", "nan", ""}
+
+
+def _clean_args(args: dict[str, Any]) -> dict[str, Any]:
+    """A small model writes an absent optional argument as None, "None" or "null" (seen: max_price="None" repeated
+    12 times against a validation error). An empty value means «not given»: drop it instead of failing the call."""
+    return {k: v for k, v in args.items() if v is not None and not (isinstance(v, str) and v.strip().lower() in _EMPTY)}
+
+
 def _run_tool(name: str, args: dict[str, Any], buyer: str, events: list[dict[str, Any]]) -> dict[str, Any]:
+    args = _clean_args(args)
     if name == "watch_price" and not _WATCH_ASKED.get():
         out: dict[str, Any] = {"ok": False, "error": WATCH_NOT_ASKED}
         events.append({"type": "tool", "name": name, "args": args, "ok": False, "result": WATCH_NOT_ASKED,
@@ -294,6 +304,7 @@ def _loop_anthropic(messages: list[Any], buyer: str, events: list[dict[str, Any]
 
 def _loop_local(messages: list[Any], buyer: str, events: list[dict[str, Any]], system: str = SYSTEM_PROMPT) -> None:
     s = get_settings()
+    failed: set[str] = set()  # calls rejected this turn: the same call again would fail the same way
     for _step in range(s.agent_max_steps):
         try:
             data = local_llm.call(system, messages)
@@ -331,8 +342,15 @@ def _loop_local(messages: list[Any], buyer: str, events: list[dict[str, Any]], s
             name = str(fn.get("name") or "")
             if args is None:
                 args = {}
+            sig = name + json.dumps(_clean_args(args), ensure_ascii=False, sort_keys=True, default=str) if isinstance(args, dict) else ""
+            if sig and sig in failed:  # a small model can loop on one bad call: stop instead of burning steps
+                events.append({"type": "tool", "name": name, "args": args, "ok": False, "policy": "repeated_failure",
+                               "result": {"code": "REPEATED_CALL", "message": "тот же вызов уже отклонён"}, "ts": now()})
+                return
             if isinstance(args, dict):
                 out = _run_tool(name, args, buyer, events)
+                if not out["ok"]:
+                    failed.add(sig)
             else:  # malformed call from a small model: report it back, never execute
                 out = {"ok": False, "error": {"code": "INVALID_ARGUMENTS", "message": "аргументы должны быть JSON-объектом"}}
                 events.append({"type": "tool", "name": name, "args": {}, "ok": False, "result": out["error"], "ts": now()})

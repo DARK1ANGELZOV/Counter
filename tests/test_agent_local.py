@@ -187,3 +187,27 @@ def test_market_wide_request_gets_scope_note(local: Any) -> None:
     sid = buyer_agent.new_session("web:t9")["session_id"]
     final = [e for e in buyer_agent.chat(sid, "Найди минимальную цену на перфоратор") if e["type"] == "assistant"][-1]
     assert final["text"].endswith(buyer_agent.SCOPE_NOTE)
+
+
+def test_empty_optional_arguments_are_dropped(local: Any) -> None:
+    """Seen live: max_price="None" failed validation and the model repeated it 12 times."""
+    local([
+        {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "find_offers",
+                                                                           "arguments": {"query": "перфоратор", "max_price": "None", "near": "null"}}}]},
+        {"role": "assistant", "content": "Нашёл «Перфоратор Альфа» за 6490 ₽ в SHOP-A."},
+    ])
+    sid = buyer_agent.new_session("web:t")["session_id"]
+    evs = buyer_agent.chat(sid, "перфоратор")
+    t = [e for e in evs if e["type"] == "tool"][0]
+    assert t["ok"] and t["args"] == {"query": "перфоратор"}
+
+
+def test_the_same_rejected_call_is_not_repeated(local: Any) -> None:
+    bad = {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "find_offers",
+                                                                           "arguments": {"query": "перфоратор", "max_price": "дёшево"}}}]}
+    fake = local([dict(bad), dict(bad), dict(bad), {"role": "assistant", "content": "не дойдёт"}])
+    sid = buyer_agent.new_session("web:t")["session_id"]
+    evs = buyer_agent.chat(sid, "перфоратор")
+    tools = [e for e in evs if e["type"] == "tool"]
+    assert [e.get("policy") for e in tools] == [None, "repeated_failure"] and not tools[0]["ok"]
+    assert len(fake.sent) == 2                                  # stopped on the repeat, no third model call
