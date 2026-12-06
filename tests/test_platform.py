@@ -102,6 +102,13 @@ def test_simulator_page_escapes_feed_text(client: Any) -> None:
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html and "СИМУЛЯТОР" in html
 
 
+# ---------------- video page
+def test_video_page_is_served_and_degrades_without_media(client: Any) -> None:
+    r = client.get("/video")
+    assert r.status_code == 200 and "prilavok_algo_60s.mp4" in r.text and "prilavok_demo.mp4" in r.text
+    assert "Видео на этом сервере не установлено" in r.text      # the page itself handles a missing file
+
+
 # ---------------- health
 def test_health_and_readiness(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.config import get_settings

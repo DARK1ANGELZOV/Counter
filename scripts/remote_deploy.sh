@@ -6,10 +6,10 @@ PY="$APP/.venv/bin"
 RELEASES="$(dirname "$STAGE")"
 SNAP="$RELEASES/rollback-$REL.tgz"
 # server-owned paths: never overwritten, deleted or packed (anchored at the app root for rsync)
-KEEP=(--exclude=/.env --exclude=/.venv/ --exclude=/data/ --exclude=/voice_assets/ --exclude=/docs/results/
+KEEP=(--exclude=/.env --exclude=/.venv/ --exclude=/data/ --exclude=/voice_assets/ --exclude=/media/ --exclude=/docs/results/
       --exclude=/docs/screens/ --exclude=__pycache__/ --exclude=/.mypy_cache/ --exclude=/.ruff_cache/ --exclude=/.pytest_cache/
       --exclude=/app/ui/static/prilavok-extension.zip --exclude=/app/ui/static/prilavok-extension.json)  # built on the server: make extension
-TAR_KEEP=(--exclude=./.env --exclude=./.venv --exclude=./data --exclude=./voice_assets --exclude=./docs/results
+TAR_KEEP=(--exclude=./.env --exclude=./.venv --exclude=./data --exclude=./voice_assets --exclude=./media --exclude=./docs/results
           --exclude=./docs/screens --exclude=__pycache__ --exclude=./.mypy_cache --exclude=./.ruff_cache --exclude=./.pytest_cache)
 say() { printf '\n==> %s\n' "$*"; }
 

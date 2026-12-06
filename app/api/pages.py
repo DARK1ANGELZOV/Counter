@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, Response
 from app.paths import FEEDS, STATIC
 
 router = APIRouter(include_in_schema=False)
-PAGES = ("merchant", "shop", "lab", "experiment", "extension", "verify")
+PAGES = ("merchant", "shop", "lab", "experiment", "extension", "verify", "video")
 _NO_CACHE = {"Cache-Control": "no-cache"}
 
 

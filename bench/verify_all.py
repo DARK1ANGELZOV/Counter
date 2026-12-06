@@ -2044,10 +2044,15 @@ def public_checks() -> None:
         if not (ROOT / "app/ui/static/prilavok-extension.zip").exists():
             build()
         out = []
-        for path in ("/", "/merchant", "/lab", "/experiment", "/extension", "/verify", "/static/prilavok-extension.zip"):
+        for path in ("/", "/merchant", "/lab", "/experiment", "/extension", "/verify", "/video", "/static/prilavok-extension.zip"):
             with urllib.request.urlopen(PUBLIC + path, timeout=20) as r:
                 out.append(f"{path} {r.status}")
                 need(r.status == 200, f"{path}: {r.status}")
+        for f in ("prilavok_algo_60s.mp4", "prilavok_demo.mp4"):  # a player must be able to seek: Range → 206
+            rq = urllib.request.Request(f"{PUBLIC}/media/{f}", headers={"Range": "bytes=0-1023"})
+            with urllib.request.urlopen(rq, timeout=20) as r:
+                need(r.status == 206 and r.headers.get("Content-Type", "").startswith("video/"), f"/media/{f}: {r.status}")
+                out.append(f"/media/{f} 206")
         return {"details": "Публично доступны: " + ", ".join(out)}
 
     P.run("public", "P1", "HTTPS и доступность", "сертификат, /healthz", tls)

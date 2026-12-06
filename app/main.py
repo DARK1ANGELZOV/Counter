@@ -24,7 +24,7 @@ from app.config import get_settings
 from app.errors import PrilavokError
 from app.mcp.merchant_server import BearerGuard, build_app
 from app.observability import RequestContextMiddleware, setup_logging
-from app.paths import STATIC, VERIFY_SCREENS, VOICE_ASSETS
+from app.paths import MEDIA, STATIC, VERIFY_SCREENS, VOICE_ASSETS
 
 log = logging.getLogger("prilavok")
 mcp_app = build_app()
@@ -87,6 +87,8 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.mount("/verify-assets", StaticFiles(directory=VERIFY_SCREENS), name="verify-assets")
     app.mount("/voice-assets", StaticFiles(directory=VOICE_ASSETS), name="voice-assets")
+    if MEDIA.is_dir():  # read-only for the service; absent on a fresh install: the page then shows no player
+        app.mount("/media", StaticFiles(directory=MEDIA), name="media")
     # Public MCP endpoint (/mcp): everything not matched above goes to the MCP app behind the client-key guard.
     app.mount("/", BearerGuard(mcp_app))
     return app

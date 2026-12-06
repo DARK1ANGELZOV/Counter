@@ -2,6 +2,7 @@
 .env
 data/
 voice_assets/
+media/
 data/tts_cache/
 
 # environments and caches

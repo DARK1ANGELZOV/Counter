@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Прилавок — видео</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ds.css">
+<style>
+.vd{max-width:1120px;padding-bottom:40px}
+.film{margin:22px 0 38px}
+.film video{display:block;width:100%;aspect-ratio:16/9;border-radius:18px;background:#050C18;border:1px solid var(--line)}
+.film .meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.film h2{margin:0}
+.chap{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chap button{font:600 13.5px var(--f-b,inherit);border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:7px 14px;cursor:pointer}
+.chap button:hover,.chap button:focus-visible{border-color:var(--brand,#0070F0);color:var(--ink)}
+.chap b{font:600 12px var(--f-m);color:var(--mute);margin-right:6px}
+.none{padding:30px;border:1px dashed var(--line);border-radius:18px;text-align:center}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="/"><i>П</i>Прилавок</a>
+  <nav class="nav"><a href="/" class="lg">Покупки</a><a href="/lab"><span class="lg">Для команды</span><span class="xs">Команда</span></a><a href="/verify"><span class="lg">Протокол проверки</span><span class="xs">Проверка</span></a><a href="/video" class="on">Видео</a></nav>
+  <span class="sp"></span>
+</div></header>
+<main class="wrap vd">
+  <h1>Прилавок в видео</h1>
+  <p class="muted">Оба ролика сняты на работающем сервере. Магазины и цены демо-каталога условные, оплата проходит в тестовом магазине ЮKassa: настоящие деньги не списываются.</p>
+
+  <section class="film" id="algo">
+    <div class="meta"><h2>Как это работает — 60 секунд</h2><span class="badge b-ok">алгоритм</span></div>
+    <p class="muted small">Одна фраза покупателя превращается в оплаченный заказ: разбор задачи, выбор типов товара из каталогов, поиск по шести магазинам, заказ с суммой от сервера и реальные вызовы MCP ЮKassa. Затем польза в цифрах и подключение нового магазина без кода.</p>
+    <video controls preload="metadata" playsinline poster="/media/algo_poster.jpg" data-src="/media/prilavok_algo_60s.mp4"></video>
+    <div class="chap" data-for="algo">
+      <button type="button" data-t="0"><b>0:00</b>фраза</button>
+      <button type="button" data-t="5"><b>0:05</b>алгоритм</button>
+      <button type="button" data-t="19.5"><b>0:19</b>вызовы MCP ЮKassa</button>
+      <button type="button" data-t="34.5"><b>0:34</b>польза в цифрах</button>
+      <button type="button" data-t="47"><b>0:47</b>новый магазин без кода</button>
+    </div>
+  </section>
+
+  <section class="film" id="demo">
+    <div class="meta"><h2>Полная демонстрация — 1:46</h2><span class="badge">демо</span></div>
+    <p class="muted small">Покупка для дачи голосом и текстом: сравнение цен с доставкой, фиксированная сумма, оплата на странице ЮKassa, слежение за ценой с уведомлением в Telegram, кабинет магазина и агенты по MCP.</p>
+    <video controls preload="metadata" playsinline poster="/media/demo_poster.jpg" data-src="/media/prilavok_demo.mp4"></video>
+    <div class="chap" data-for="demo">
+      <button type="button" data-t="0"><b>0:00</b>проблема</button>
+      <button type="button" data-t="10.6"><b>0:10</b>знакомьтесь</button>
+      <button type="button" data-t="20"><b>0:20</b>задача и план</button>
+      <button type="button" data-t="34.8"><b>0:34</b>оплата ЮKassa</button>
+      <button type="button" data-t="53.6"><b>0:53</b>слежение за ценой</button>
+      <button type="button" data-t="63.9"><b>1:03</b>магазинам</button>
+      <button type="button" data-t="71"><b>1:11</b>агенты и MCP</button>
+      <button type="button" data-t="94"><b>1:34</b>проверки</button>
+    </div>
+  </section>
+  <p class="muted small">Исходники роликов и скрипты сборки — в репозитории, папка <code>demo_video</code>. Протокол автоматических проверок — на странице <a href="/verify">/verify</a>.</p>
+</main>
+<script>
+document.querySelectorAll(".film").forEach((f) => {
+  const v = f.querySelector("video");
+  fetch(v.dataset.src, { method: "HEAD" }).then((r) => {
+    if (!r.ok) throw 0;
+    v.src = v.dataset.src;
+  }).catch(() => {
+    v.replaceWith(Object.assign(document.createElement("div"), { className: "none muted", textContent: "Видео на этом сервере не установлено." }));
+    f.querySelector(".chap").remove();
+  });
+  f.querySelectorAll(".chap button").forEach((b) => b.addEventListener("click", () => {
+    const el = f.querySelector("video"); if (!el) return;
+    el.currentTime = +b.dataset.t; el.play().catch(() => {}); el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }));
+});
+</script>
+</body>
+</html>
