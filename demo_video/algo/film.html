@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#050C18;font-family:"Golos Text",system-ui,sans-serif;color:#fff}
+#bg{position:absolute;inset:0;background:radial-gradient(1400px 900px at 50% 30%,#0F2A52 0%,#081833 45%,#040A15 100%)}
+#grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(120,160,220,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,160,220,.06) 1px,transparent 1px);background-size:80px 80px}
+.blob{position:absolute;border-radius:50%;filter:blur(110px)}
+.scene{position:absolute;inset:0;opacity:0}
+.abs{position:absolute}
+.y{color:#F2D3A6}.g{color:#7CE3B8}.mut{color:#8FA6C4}
+.eyebrow{font:700 22px "Golos Text";letter-spacing:.22em;text-transform:uppercase;color:#F2D3A6}
+.h{font-weight:800;font-size:64px;letter-spacing:-.03em;line-height:1.05}
+.note{position:absolute;font-size:19px;color:#7E95B6;font-weight:500}
+.pi{width:44px;height:44px;flex:none;overflow:visible}
+.pi .a{fill:#F2D3A6;transform:translate(2px,1.8px)}
+.pi .s{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* S1 */
+#ask{position:absolute;left:160px;top:450px;width:1600px;height:190px;border-radius:40px;background:rgba(255,255,255,.97);color:#0A2540;display:flex;align-items:center;padding:0 54px;gap:26px;
+  box-shadow:0 50px 120px rgba(0,0,0,.55),0 0 0 6px rgba(242,211,166,.15)}
+#ask .tx{font-size:44px;font-weight:600;letter-spacing:-.01em;line-height:1.3;flex:1}
+#ask .caret{display:inline-block;width:4px;height:52px;background:#0070F0;vertical-align:-10px;margin-left:3px}
+#ask .send{width:86px;height:86px;border-radius:50%;background:#0070F0;display:grid;place-items:center;flex:none}
+#ask mark{background:none;color:inherit;position:relative}
+/* S2 pipeline */
+.stage{position:absolute;top:210px;width:300px;height:124px;border-radius:24px;background:rgba(14,32,62,.92);border:2px solid rgba(143,166,196,.25);padding:18px 22px;display:flex;gap:16px;align-items:center}
+.stage .n{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.08);display:grid;place-items:center;font:800 24px "Golos Text";color:#8FA6C4;flex:none}
+.stage b{display:block;font-size:24px;font-weight:700;line-height:1.15}
+.stage small{display:block;font-size:17px;color:#8FA6C4;margin-top:4px;line-height:1.25}
+.stage.on{background:#fff;color:#0A2540;border-color:#F2D3A6;box-shadow:0 30px 70px rgba(0,0,0,.45),0 0 0 6px rgba(242,211,166,.18)}
+.stage.on .n{background:#0070F0;color:#fff}.stage.on small{color:#607590}
+.stage.done{border-color:rgba(124,227,184,.6)}.stage.done .n{background:#00A07A;color:#fff}
+#wires{position:absolute;left:0;top:0}
+.panel{position:absolute;left:150px;top:400px;width:1620px;height:560px;opacity:0}
+/* stage 1: phrase parse */
+.phr{font-size:42px;font-weight:700;line-height:1.5;letter-spacing:-.01em;text-align:center;margin-top:90px;white-space:nowrap}
+.phr span{position:relative;display:inline-block;padding:0 6px;border-radius:12px}
+.tag{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:10px;white-space:nowrap;font:700 20px "Golos Text";padding:6px 14px;border-radius:10px}
+.tag.t1{background:#F2D3A6;color:#0A2540}.tag.t2{background:#FF6B6B;color:#fff}.tag.t3{background:#7CE3B8;color:#0A2540}
+.strike{position:absolute;left:0;top:52%;height:5px;background:#FF6B6B;border-radius:3px}
+/* stage 2: catalog types */
+.types{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-top:10px}
+.ty{height:58px;border-radius:14px;background:rgba(255,255,255,.06);border:1.5px solid rgba(143,166,196,.18);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:18px;font-weight:600;color:#C9D7EA;white-space:nowrap;overflow:hidden}
+.ty i{font:700 16px "JetBrains Mono";font-style:normal;color:#6F87A8;width:26px;flex:none}
+.ty.pick{background:#F2D3A6;color:#0A2540;border-color:#F2D3A6}.ty.pick i{color:#0A2540}
+.ty.own{opacity:.55;text-decoration:line-through;text-decoration-color:#FF6B6B;text-decoration-thickness:3px}
+.llm{margin-top:26px;display:flex;gap:22px;align-items:center;font-size:26px;font-weight:600}
+.llm code{font:700 30px "JetBrains Mono";background:#0B1424;border:2px solid #2A3C60;border-radius:14px;padding:10px 22px;color:#F2D3A6}
+/* stage 3: shops */
+.shops{display:grid;grid-template-columns:repeat(6,1fr);gap:18px;margin-top:20px}
+.sh{height:300px;border-radius:22px;background:rgba(255,255,255,.05);border:1.5px solid rgba(143,166,196,.2);padding:20px;position:relative;overflow:hidden}
+.sh b{font-size:23px}.sh small{display:block;color:#8FA6C4;font-size:17px;margin-top:4px}
+.sh .scan{position:absolute;left:0;right:0;height:90px;background:linear-gradient(180deg,transparent,rgba(242,211,166,.22),transparent)}
+.sh .res{position:absolute;left:16px;right:16px;bottom:16px;border-radius:16px;padding:14px 16px;font-size:18px;font-weight:600;background:rgba(255,255,255,.07);color:#9FB4D3}
+.sh.hit{background:#fff;color:#0A2540;border-color:#F2D3A6;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.sh.hit small{color:#607590}.sh.hit .res{background:#F2D3A6;color:#0A2540}
+.sh .res big{display:block;font-size:40px;font-weight:800;margin-top:4px}
+.filt{display:flex;gap:16px;justify-content:center}
+.pill{font:700 22px "Golos Text";padding:10px 22px;border-radius:999px;background:rgba(255,255,255,.08);border:1.5px solid rgba(143,166,196,.25)}
+/* stage 4: order */
+.ord{position:absolute;left:140px;top:10px;width:640px;border-radius:30px;background:#fff;color:#0A2540;padding:32px 38px;box-shadow:0 50px 110px rgba(0,0,0,.55)}
+.ord .oh{font:700 20px "JetBrains Mono";color:#607590}
+.ord .on{font-size:28px;font-weight:700;margin-top:8px}
+.ord .row{display:flex;justify-content:space-between;font-size:24px;padding:12px 0;border-top:1px solid #E1E6EC;font-weight:600}
+.ord .row span{color:#607590;font-weight:500}
+.ord .tot{font-size:60px;font-weight:800;letter-spacing:-.02em;margin-top:8px;display:flex;justify-content:space-between;align-items:baseline}
+.ord .tot small{font-size:24px;color:#607590;font-weight:600}
+.mand{position:absolute;left:880px;top:30px;width:620px}
+.mand .ln{display:flex;gap:18px;align-items:flex-start;margin-bottom:26px;font-size:28px;font-weight:700;line-height:1.25}
+.mand .ln small{display:block;font-size:20px;color:#9FB4D3;font-weight:500;margin-top:4px}
+.mand code{font:700 24px "JetBrains Mono";color:#F2D3A6}
+/* device */
+.dev{position:absolute;width:1440px;border-radius:22px;background:#E9EEF5;box-shadow:0 60px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);overflow:hidden;transform-origin:0 0}
+.dev .bar{height:46px;display:flex;align-items:center;gap:9px;padding:0 18px;background:#DCE3EC}
+.dev .bar i{width:13px;height:13px;border-radius:50%;background:#B5C1D1}
+.dev .bar .url{margin-left:18px;flex:1;max-width:760px;height:30px;border-radius:10px;background:#F6F8FB;color:#344860;font-size:17px;font-weight:500;display:flex;align-items:center;padding:0 12px}
+.dev .bar .spd{margin-left:auto;font:700 16px "JetBrains Mono",monospace;color:#0A2540;background:#F2D3A6;border-radius:8px;padding:3px 9px}
+.dev .scr{display:block;width:1440px;height:900px;object-fit:cover;object-position:top}
+/* terminal */
+.term{position:absolute;left:1010px;top:200px;width:830px;border-radius:24px;background:#0A1322;box-shadow:0 50px 100px rgba(0,0,0,.6),0 0 0 2px #24365A;overflow:hidden}
+.term .tb{height:50px;background:#14213A;display:flex;align-items:center;gap:9px;padding:0 20px;color:#9FB4D3;font:600 18px "Golos Text"}
+.term .tb i{width:13px;height:13px;border-radius:50%;background:#34486B}.term .tb span{margin-left:12px}
+.term .tb em{margin-left:auto;font-style:normal;font:700 15px "JetBrains Mono";color:#7CE3B8;border:1.5px solid #2F6B58;border-radius:8px;padding:2px 8px}
+.term .body{padding:22px 26px 10px;min-height:520px}
+.call{margin-bottom:16px;opacity:0}
+.call .q{font:700 23px "JetBrains Mono";color:#F2D3A6;white-space:nowrap}.call .q b{color:#fff}.call .q s{text-decoration:none;color:#6F87A8;font-weight:500}
+.call .a{font:500 20px "JetBrains Mono";color:#7CE3B8;margin-top:4px;white-space:nowrap}.call .a u{text-decoration:none;color:#6F87A8}
+.call .ms{float:right;font:700 18px "JetBrains Mono";color:#9FB4D3}
+.call.human .q{color:#9FB4D3;font:600 21px "Golos Text"}
+.tfoot{display:flex;gap:14px;padding:14px 26px 22px;flex-wrap:wrap}
+.tfoot div{font:600 17px "Golos Text";color:#C9D7EA;background:rgba(255,255,255,.06);border-radius:10px;padding:7px 12px}
+/* value */
+.stat{position:absolute;width:780px;height:300px;border-radius:32px;background:rgba(12,28,56,.92);border:1.5px solid rgba(143,166,196,.22);padding:34px 40px;opacity:0;overflow:hidden}
+.stat .big{font-size:120px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.stat .big small{font-size:56px;color:#5F7AA0;font-weight:800}
+.stat .lb{font-size:32px;font-weight:700;margin-top:14px}
+.stat .sb{font-size:21px;color:#9FB4D3;margin-top:8px;font-weight:500;line-height:1.35}
+.stat .bar2{position:absolute;right:40px;top:44px;width:250px}
+.stat .bar2 div{height:22px;border-radius:11px;margin-bottom:12px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.stat .bar2 div i{position:absolute;left:0;top:0;bottom:0;border-radius:11px}
+.stat .bar2 span{display:block;font:600 16px "Golos Text";color:#9FB4D3;margin:-6px 0 8px}
+/* integrator */
+.step{position:absolute;left:1080px;width:720px;border-radius:28px;background:#fff;color:#0A2540;padding:26px 30px;display:flex;gap:24px;align-items:center;box-shadow:0 40px 90px rgba(0,0,0,.5);opacity:0}
+.step .k{width:72px;height:72px;border-radius:22px;background:#0070F0;color:#fff;display:grid;place-items:center;font-size:36px;font-weight:800;flex:none}
+.step b{font-size:31px;font-weight:800;display:block}.step small{display:block;font-size:21px;color:#607590;margin-top:4px;font-weight:500}
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:18px 26px;border-radius:22px;background:#0A2540;color:#fff;font-size:26px;font-weight:700;
+  box-shadow:0 30px 60px rgba(0,0,0,.4),0 0 0 2px #F2D3A6;white-space:nowrap;opacity:0}
+.chip small{display:block;font-size:19px;font-weight:500;color:#B9CCE6;margin-top:2px}
+/* outro */
+.logo{display:flex;align-items:center;gap:26px}
+.logo .tile{width:120px;height:120px;border-radius:34px;background:#0070F0;display:grid;place-items:center;font-size:76px;font-weight:800;box-shadow:0 30px 70px rgba(0,112,240,.5)}
+.logo .word{font-size:112px;font-weight:800;letter-spacing:-.04em}
+.mas{position:absolute;border-radius:34px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.5),0 0 0 3px rgba(242,211,166,.85);background:#fff}
+.mas img{display:block;width:100%;height:100%;object-fit:cover}
+/* captions */
+#cap{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);width:max-content;max-width:1720px;text-align:center;font-size:31px;font-weight:600;line-height:1.3;
+  padding:11px 26px;border-radius:16px;background:rgba(4,10,21,.8);color:#fff;opacity:0}
+#prog{position:absolute;left:0;top:0;height:5px;background:linear-gradient(90deg,#0070F0,#F2D3A6)}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="bg"><div id="grid"></div><div class="blob" id="b1" style="width:760px;height:760px;background:#0070F0;opacity:.35"></div><div class="blob" id="b2" style="width:560px;height:560px;background:#F2D3A6;opacity:.12"></div></div>
+
+<!-- S1 hook -->
+<section class="scene" id="s1">
+  <div class="abs" id="s1e" style="left:0;right:0;top:250px;text-align:center"><p class="eyebrow">Прилавок · как это работает · 60 секунд</p>
+    <h1 class="h" style="margin-top:22px">Одна фраза покупателя <span class="y">→ оплаченный заказ</span></h1></div>
+  <div id="ask"><svg class="pi" viewBox="0 0 24 24" style="width:52px;height:52px;color:#0A2540"><g class="a"><circle cx="10.5" cy="10.5" r="6.3"/></g><g class="s"><circle cx="10.5" cy="10.5" r="6.3"/><path d="m15.2 15.2 5.3 5.3"/></g></svg>
+    <div class="tx" id="askTx"></div><div class="send" id="send"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+  <div class="note" id="s1n" style="left:0;right:0;top:660px;text-align:center">живой сервер counter.techgems.ru · демо-каталог 6 магазинов · тестовый магазин ЮKassa</div>
+</section>
+
+<!-- S2 algorithm -->
+<section class="scene" id="s2">
+  <div class="abs" style="left:150px;top:70px"><p class="eyebrow">Алгоритм</p><h2 class="h" style="font-size:52px;margin-top:8px">От фразы к заказу — <span class="y">что делает код, а что модель</span></h2></div>
+  <svg id="wires" width="1920" height="1080"></svg>
+  <div id="stages"></div>
+  <div class="panel" id="p1"><div class="phr" id="phr"></div></div>
+  <div class="panel" id="p2"><div class="types" id="types"></div>
+    <div class="llm" id="llm"><span class="mut">Модель (qwen3.5, локально) отвечает только номерами:</span><code id="llmc">22, 13</code><span id="llmr"></span></div></div>
+  <div class="panel" id="p3"><div class="filt"><div class="pill">набор буров</div><div class="pill">болгарка</div><div class="pill y">≤ 1 000 ₽</div><div class="pill">итог с получением</div></div>
+    <div class="shops" id="shops"></div></div>
+  <div class="panel" id="p4">
+    <div class="ord" id="ord"><div class="oh">Заказ PR-0446E80C · ИнструментПро</div><div class="on">Набор буров SDS-plus 5 шт</div>
+      <div class="row" style="margin-top:14px"><span>Цена в фиде</span><b>1 090 ₽</b></div><div class="row"><span>Скидка магазина</span><b class="g" style="color:#00A07A">−200 ₽</b></div>
+      <div class="row"><span>Самовывоз · Уфа</span><b>0 ₽</b></div><div class="tot">890 ₽ <small>к оплате</small></div></div>
+    <div class="mand" id="mand"></div>
+  </div>
+</section>
+
+<!-- S3 MCP YooKassa -->
+<section class="scene" id="s3">
+  <div class="abs" style="left:80px;top:62px"><p class="eyebrow">Работающий сценарий</p><h2 class="h" style="font-size:50px;margin-top:8px">Реальные вызовы <span class="y">MCP ЮKassa</span> · тестовый магазин</h2></div>
+  <div class="dev" id="d3"><div class="bar"><i></i><i></i><i></i><div class="url" id="u3">counter.techgems.ru</div><span class="spd" id="spd3">×2</span></div><img class="scr" id="i3"></div>
+  <div class="term" id="term"><div class="tb"><i></i><i></i><i></i><span>Прилавок ⇄ mcp.yookassa.ru</span><em>журнал аудита</em></div><div class="body" id="tb"></div>
+    <div class="tfoot" id="tf"><div>1 852 вызова в журнале</div><div>9 инструментов MCP</div><div>сумма сверяется после каждого ответа</div></div></div>
+</section>
+
+<!-- S4 value -->
+<section class="scene" id="s4">
+  <div class="abs" style="left:150px;top:70px"><p class="eyebrow">Польза</p><h2 class="h" style="font-size:56px;margin-top:8px">В цифрах — <span class="y">на тестовых данных</span></h2></div>
+  <div class="stat" id="v1" style="left:150px;top:230px"><div class="big"><span id="v1n">0</span><small> / 32</small></div><div class="lb">задачи поняты верно</div><div class="sb">поиск по словам покупателя — 10 / 32<br>12 из 32 запросов — отложенная выборка</div>
+    <div class="bar2"><span>Прилавок</span><div><i id="v1a" style="background:#F2D3A6"></i></div><span>поиск по словам</span><div><i id="v1b" style="background:#5F7AA0"></i></div></div></div>
+  <div class="stat" id="v2" style="left:990px;top:230px"><div class="big"><span id="v2n">13</span><small> → </small>3</div><div class="lb">действия до страницы оплаты</div><div class="sb">типовой путь на сайте — 13 шагов<br>сценарное сравнение, не исследование конверсии</div></div>
+  <div class="stat" id="v3" style="left:150px;top:570px"><div class="big"><span id="v3n">0</span><small> из 100</small></div><div class="lb">атак на сумму прошло</div><div class="sb">подмена суммы, чужой заказ, повтор, prompt injection…<br>у наивной интеграции — 20 платежей с неверной суммой</div></div>
+  <div class="stat" id="v4" style="left:990px;top:570px"><div class="big">−<span id="v4n">0</span><small> %</small></div><div class="lb">токенов на опрос статуса</div><div class="sb">10 проверок заказа: 4 180 → 548 токенов<br>компактные ответы и кеш неизменившихся данных</div></div>
+  <div class="note" id="s4n" style="left:150px;top:182px">Источники: bench/ai_value.py, commerce_benchmark, mandate_redteam, token_economy — отчёты в docs/results репозитория</div>
+</section>
+
+<!-- S5 integrator -->
+<section class="scene" id="s5">
+  <div class="abs" style="left:120px;top:70px"><p class="eyebrow">Трек «Интегратор»</p><h2 class="h" style="font-size:56px;margin-top:8px">Новый клиент — <span class="y">без строчки кода</span></h2></div>
+  <div class="dev" id="d5"><div class="bar"><i></i><i></i><i></i><div class="url">counter.techgems.ru/merchant · мастер подключения</div></div><img class="scr" src="wizard.png"></div>
+  <div class="step" id="st1" style="top:250px"><div class="k">1</div><div><b>Ссылка на YML-фид</b><small>каталог, цены, наличие и доставка магазина</small></div></div>
+  <div class="step" id="st2" style="top:430px"><div class="k">2</div><div><b>MCP-токен ЮKassa</b><small>из личного кабинета · хранится только зашифрованным</small></div></div>
+  <div class="step" id="st3" style="top:610px"><div class="k">3</div><div><b>5 автоматических проверок</b><small>фид · tools/list · изоляция данных · тестовый платёж</small></div></div>
+  <div class="chip" id="c5"><svg class="pi" viewBox="0 0 24 24" style="color:#fff"><g class="a"><circle cx="12" cy="12" r="9"/></g><g class="s"><circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.6-5.8"/></g></svg><div>Код Прилавка не меняется<small>каждый магазин — свой shop_id, свой токен, свои заказы</small></div></div>
+</section>
+
+<!-- S6 outro -->
+<section class="scene" id="s6">
+  <div class="mas" id="m6" style="left:200px;top:270px;width:640px;height:437px"><img src="../assets/idle.webp"></div>
+  <div class="abs" id="s6t" style="left:960px;top:270px">
+    <div class="logo"><div class="tile">П</div><div class="word">Прилавок</div></div>
+    <p style="font-size:52px;font-weight:800;margin-top:30px;line-height:1.15">Находим дешевле —<br><span class="y">решаете вы.</span></p>
+    <p style="margin-top:28px;font-size:34px;font-weight:600">counter.techgems.ru</p>
+    <p class="mut" style="margin-top:10px;font-size:22px">70 / 70 автоматических проверок на живом сервере · хакатон ЮKassa, трек «Интегратор»</p>
+    <p class="mut" style="margin-top:6px;font-size:16px;opacity:.75">Голос — ElevenLabs · музыка синтезирована для ролика · магазины и цены демо-каталога условные</p>
+  </div>
+</section>
+
+<div id="cap"></div>
+<div id="prog"></div>
+<div id="fade"></div>
+<script src="data.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = (x) => 1 - Math.pow(1 - x, 3);
+const eio = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = (x) => { const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/[ ,]/g, " ");
+function rise(el, lt, a, b = 1e9, dy = 36) {
+  const i = back(seg(lt, a, a + .6)), o = eo(seg(lt, b, b + .35));
+  el.style.opacity = Math.min(seg(lt, a, a + .25), 1 - o);
+  el.style.transform = `translateY(${(1 - i) * dy - o * 20}px) scale(${.94 + .06 * i})`;
+}
+
+/* ---------- static content ---------- */
+const TASK = "Надо просверлить бетонную стену под полку, перфоратор есть. До 1000 ₽";
+const STAGES = [
+  ["Разбор задачи", "что нужно, что уже есть, бюджет"],
+  ["Типы из каталогов", "модель выбирает номер — не выдумывает"],
+  ["Поиск · 6 магазинов", "цена, наличие, доставка из фидов"],
+  ["Заказ-мандат", "сумму считает сервер"],
+];
+const SX = (i) => 150 + i * 420;
+$("#stages").innerHTML = STAGES.map(([b, s], i) => `<div class="stage" id="sg${i}" style="left:${SX(i)}px;width:390px"><div class="n">${i + 1}</div><div><b>${b}</b><small>${s}</small></div></div>`).join("");
+$("#wires").innerHTML = [0, 1, 2].map((i) => `<path id="w${i}" d="M${SX(i) + 390} 272 L${SX(i + 1)} 272" stroke="rgba(143,166,196,.35)" stroke-width="4" stroke-dasharray="8 10" fill="none"/><circle id="wp${i}" r="9" fill="#F2D3A6" cy="272"/>`).join("");
+$("#phr").innerHTML = `<span id="ph1">Надо просверлить бетонную стену под полку</span>, <span id="ph2">перфоратор есть<i class="strike" id="phs"></i></span>. <span id="ph3">До 1000 ₽</span>`;
+const TAGS = [["ph1", "t1", "задача"], ["ph2", "t2", "уже есть — не ищем"], ["ph3", "t3", "бюджет: max_price 1000"]];
+TAGS.forEach(([id, c, t]) => { const s = document.createElement("i"); s.className = "tag " + c; s.id = id + "t"; s.textContent = t; s.style.fontStyle = "normal"; $("#" + id).appendChild(s); });
+const TYPES = ["перфоратор", "колонка портативная", "наушники", "наушники беспроводные", "наушники спортивные", "перчатки рабочие", "бур", "внешний аккумулятор", "кроссовки беговые", "пылесос беспроводной", "чайник электрический", "wi-fi роутер", "болгарка", "велосипед горный", "велосипед городской", "газонокосилка электрическая", "гантели разборные", "дрель-шуруповёрт", "коврик для йоги", "кроссовки трейловые", "лопата штыковая", "набор буров", "перфоратор аккумуляторный", "робот-пылесос", "смесь цементная", "триммер аккумуляторный", "триммер электрический", "шланг поливочный"];
+$("#types").innerHTML = TYPES.map((t, i) => `<div class="ty" id="ty${i + 1}"><i>${i + 1}</i>${t}</div>`).join("");
+const SHOPS = [["ТехноДом", "электроника"], ["Аудио Плюс", "аудио"], ["Дача и Сад", "сад и огород"], ["СпортЛайн", "спорт"], ["СтройДвор", "инструмент"], ["ИнструментПро", "инструмент · ЮKassa"]];
+$("#shops").innerHTML = SHOPS.map(([n, s], i) => `<div class="sh" id="sh${i}"><b>${n}</b><small>${s}</small><div class="scan" id="sc${i}"></div><div class="res" id="rs${i}">нет до 1 000 ₽</div></div>`).join("");
+$("#rs5").innerHTML = "Набор буров SDS-plus 5 шт<big>890 ₽</big>самовывоз 0 ₽";
+const ICON = {
+  lock: '<g class="a"><rect x="4.5" y="10.5" width="15" height="10" rx="2.6"/></g><g class="s"><rect x="4.5" y="10.5" width="15" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.2"/></g>',
+  shield: '<g class="a"><path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/></g><g class="s"><path d="M12 3 19.5 6v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></g>',
+  team: '<g class="a"><circle cx="9" cy="8" r="3.5"/></g><g class="s"><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5M15.5 4.8a3.3 3.3 0 0 1 0 6.4M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7"/></g>',
+};
+const ic = (n) => `<svg class="pi" viewBox="0 0 24 24" style="color:#fff;width:48px;height:48px">${ICON[n]}</svg>`;
+const MAND = [["lock", "Сумму считает сервер", "цена и наличие перепроверяются перед оплатой"], ["shield", "Агент передаёт только <code>order_id</code> + <code>cart_hash</code>", "суммы нет среди его аргументов"], ["team", "Оплачивает человек", "на защищённой странице ЮKassa"]];
+$("#mand").innerHTML = MAND.map(([i, b, s], k) => `<div class="ln" id="ml${k}">${ic(i)}<div>${b}<small>${s}</small></div></div>`).join("");
+const CALLS = [
+  { t: 1.2, q: '→ <b>create_payment</b> <s>{amount: 890.00, receipt}</s>', a: '← pending · confirmation_url → yoomoney.ru', ms: "329 мс" },
+  { t: 3.6, human: 1, q: "Покупатель платит на странице ЮKassa · тестовая карта 4111 …" },
+  { t: 8.8, q: '→ <b>get_payment</b> <s>{id: 32a727d0…}</s>', a: '← succeeded · сумма 890.00 совпала → заказ paid', ms: "208 мс" },
+  { t: 9.9, q: '→ <b>get_receipts</b> <s>{payment_id: 32a727d0…}</s>', a: '← чек 54-ФЗ · «Набор буров SDS-plus 5 шт» · 890.00', ms: "336 мс" },
+  { t: 11.4, q: '→ <b>create_refund</b> <s>{amount: 190.00, receipt}</s>', a: '← succeeded · чек возврата <u>· заказ PR-D7172697</u>', ms: "1 124 мс" },
+];
+$("#tb").innerHTML = CALLS.map((c, i) => `<div class="call ${c.human ? "human" : ""}" id="cl${i}">${c.ms ? `<span class="ms">${c.ms}</span>` : ""}<div class="q">${c.q}</div>${c.a ? `<div class="a">${c.a}</div>` : ""}</div>`).join("");
+
+/* ---------- helpers ---------- */
+const imgWait = [];
+function setImg(el, src) { if (el.getAttribute("src") !== src) { el.setAttribute("src", src); imgWait.push(el.decode().catch(() => {})); } }
+function clipFrame(name, lt) { const t = DATA.clips[name].t; let lo = 0, hi = t.length - 1; if (lt <= t[0]) return 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (t[m] <= lt) lo = m; else hi = m - 1; } return lo + 1; }
+const clipSrc = (name, lt) => `clips/${name}/${String(clipFrame(name, Math.min(lt, DATA.clips[name].end))).padStart(5, "0")}.jpg`;
+function sceneAlpha(t, a, b, fi = .4, fo = .4) { return Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b)); }
+function device(el, lt, x, y, sc, ry0, ry1) {
+  const e = eo(seg(lt, 0, 1.1));
+  el.style.left = x + "px"; el.style.top = y + "px";
+  el.style.transform = `perspective(2200px) translateZ(${lerp(-400, 0, e)}px) rotateY(${lerp(ry0, ry1, e) + Math.sin(lt * .5) * 1}deg) rotateX(${lerp(6, 1.5, e)}deg) scale(${sc})`;
+}
+
+/* ---------- scenes (global seconds in DATA.sc) ---------- */
+const U = {
+  s1(lt) {
+    rise($("#s1e"), lt, .1);
+    const ask = $("#ask"); const e = back(seg(lt, .3, 1.0));
+    ask.style.opacity = seg(lt, .3, .5); ask.style.transform = `translateY(${(1 - e) * 40}px) scale(${.96 + .04 * e})`;
+    const n = Math.round(TASK.length * clamp((lt - .9) / 2.6));
+    const caret = (Math.floor(lt * 2.2) % 2 === 0 || n < TASK.length) ? '<span class="caret"></span>' : "";
+    $("#askTx").innerHTML = TASK.slice(0, n) + caret;
+    const p = seg(lt, 3.8, 4.1) * (1 - seg(lt, 4.1, 4.6));
+    $("#send").style.transform = `scale(${1 + p * .18})`; $("#send").style.boxShadow = `0 0 0 ${p * 18}px rgba(0,112,240,.25)`;
+    $("#s1n").style.opacity = seg(lt, 1.2, 1.7) * .9;
+  },
+  s2(lt) {
+    // timing (local): stage k active from K[k]
+    const K = [.4, 3.9, 7.4, 11.0], END = 15.2;
+    STAGES.forEach((_, k) => { const el = $("#sg" + k), a = .1 + k * .12, e = back(seg(lt, a, a + .6));
+      el.style.opacity = seg(lt, a, a + .25); el.style.transform = `translateY(${(1 - e) * -30}px)`;
+      const on = lt >= K[k] && (k === 3 || lt < K[k + 1]); el.classList.toggle("on", on); el.classList.toggle("done", lt >= (K[k + 1] ?? 99)); });
+    [0, 1, 2].forEach((i) => { const p = $("#wp" + i), w = $("#w" + i), x0 = SX(i) + 390, x1 = SX(i + 1);
+      const f = seg(lt, K[i + 1] - .55, K[i + 1]); p.setAttribute("cx", lerp(x0, x1, eio(f))); p.style.opacity = f > 0 && f < 1 ? 1 : 0;
+      w.style.stroke = lt > K[i + 1] ? "rgba(124,227,184,.7)" : "rgba(143,166,196,.35)"; w.style.strokeDashoffset = -lt * 40; });
+    const pan = (id, a, b) => { const el = $(id); el.style.opacity = Math.min(seg(lt, a, a + .4), 1 - seg(lt, b - .3, b)); el.style.transform = `translateY(${(1 - eo(seg(lt, a, a + .6))) * 30}px)`; return el; };
+    pan("#p1", K[0] + .1, K[1]); pan("#p2", K[1], K[2]); pan("#p3", K[2], K[3]); pan("#p4", K[3], END + 1);
+    // stage 1: tags + strike
+    TAGS.forEach(([id], k) => { const a = K[0] + .6 + k * .75, tg = $("#" + id + "t"), e = back(seg(lt, a, a + .5));
+      tg.style.opacity = seg(lt, a, a + .2); tg.style.transform = `translateX(-50%) translateY(${(1 - e) * 14}px)`;
+      $("#" + id).style.background = lt > a ? ["rgba(242,211,166,.16)", "rgba(255,107,107,.14)", "rgba(124,227,184,.14)"][k] : "transparent"; });
+    $("#phs").style.width = eio(seg(lt, K[0] + 1.5, K[0] + 2.0)) * 100 + "%";
+    // stage 2: types appear, owned struck, picks lit
+    TYPES.forEach((_, i) => { const el = $("#ty" + (i + 1)), a = K[1] + .1 + i * .025; el.style.opacity = seg(lt, a, a + .2);
+      el.classList.toggle("own", (i === 0 || i === 22) && lt > K[1] + 1.1);
+      el.classList.toggle("pick", (i === 21 || i === 12) && lt > K[1] + 2.2); });
+    $("#llm").style.opacity = seg(lt, K[1] + 1.5, K[1] + 1.8);
+    $("#llmc").textContent = "22, 13".slice(0, Math.round(6 * seg(lt, K[1] + 1.7, K[1] + 2.2)));
+    $("#llmr").innerHTML = lt > K[1] + 2.3 ? '<span class="y">набор буров, болгарка</span> <span class="mut">· № 1 и 23 код отсёк: «уже есть»</span>' : "";
+    // stage 3: scanning six shops
+    SHOPS.forEach((_, i) => { const a = K[2] + .2 + i * .08, f = seg(lt, a, a + 1.0), sh = $("#sh" + i);
+      sh.style.opacity = seg(lt, K[2] + i * .08, K[2] + i * .08 + .3);
+      $("#sc" + i).style.top = lerp(-90, 300, f) + "px"; $("#sc" + i).style.opacity = f > 0 && f < 1 ? 1 : 0;
+      $("#rs" + i).style.opacity = seg(lt, a + .9, a + 1.2);
+      sh.classList.toggle("hit", i === 5 && lt > K[2] + 1.8);
+      sh.style.transform = i === 5 ? `translateY(${-eo(seg(lt, K[2] + 1.8, K[2] + 2.3)) * 14}px)` : ""; });
+    // stage 4: order + mandate lines
+    rise($("#ord"), lt, K[3] + .1);
+    MAND.forEach((_, k) => rise($("#ml" + k), lt, K[3] + .7 + k * .9, 1e9, 24));
+  },
+  s3(lt) {
+    // device: cart & pay (ask clip 31.2→38.1), YooKassa page (×1.6), paid
+    device($("#d3"), lt, 80, 210, .6, -14, -4);
+    let src, url = "counter.techgems.ru", spd = "×2";
+    if (lt < 3.4) src = clipSrc("ask", 31.4 + lt * 2);
+    else if (lt < 9.3) { src = clipSrc("yookassa", 1.2 + (lt - 3.4) * 2.2); url = "yoomoney.ru · платёжная страница ЮKassa · тестовый магазин"; spd = "×2.2"; }
+    else { src = clipSrc("paid", lt - 9.3); spd = ""; }
+    setImg($("#i3"), src); $("#u3").textContent = url; $("#spd3").textContent = spd; $("#spd3").style.display = spd ? "" : "none";
+    const tr = $("#term"), e = eo(seg(lt, .2, .9));
+    tr.style.opacity = seg(lt, .2, .5); tr.style.transform = `perspective(2000px) translateX(${(1 - e) * 80}px) rotateY(${lerp(-14, -4, e)}deg)`;
+    CALLS.forEach((c, i) => { const el = $("#cl" + i), a = c.t; el.style.opacity = seg(lt, a, a + .25); el.style.transform = `translateX(${(1 - eo(seg(lt, a, a + .4))) * 30}px)`;
+      const q = el.querySelector(".a"); if (q) q.style.opacity = seg(lt, a + .45, a + .7); });
+    $("#tf").style.opacity = seg(lt, 12.4, 12.8);
+  },
+  s4(lt) {
+    const A = [1.7, 6.0, 8.8, 10.6];
+    ["#v1", "#v2", "#v3", "#v4"].forEach((id, k) => rise($(id), lt, A[k]));
+    $("#v1n").textContent = Math.round(32 * eo(seg(lt, A[0] + .2, A[0] + 1.6)));
+    $("#v1a").style.width = 100 * eo(seg(lt, A[0] + .2, A[0] + 1.6)) + "%"; $("#v1b").style.width = 31 * eo(seg(lt, A[0] + .6, A[0] + 1.6)) + "%";
+    $("#v2n").textContent = Math.round(lerp(13, 13, 1));
+    $("#v3n").textContent = "0";
+    $("#v4n").textContent = Math.round(87 * eo(seg(lt, A[3] + .1, A[3] + .9)));
+    $("#s4n").style.opacity = seg(lt, 1.5, 2) * .9;
+  },
+  s5(lt) {
+    device($("#d5"), lt, 100, 230, .62, 14, 5);
+    ["#st1", "#st2", "#st3"].forEach((id, k) => { const el = $(id), a = [3.2, 4.5, 5.6][k], e = back(seg(lt, a, a + .6));
+      el.style.opacity = seg(lt, a, a + .25); el.style.transform = `translateX(${(1 - e) * 60}px)`; });
+    const c = $("#c5"); c.style.left = "1080px"; c.style.top = "800px"; rise(c, lt, 6.6);
+  },
+  s6(lt) {
+    const m = $("#m6"), i = back(seg(lt, .1, .8));
+    m.style.opacity = seg(lt, .1, .35); m.style.transform = `translateY(${Math.sin(lt * 2.1) * 8}px) rotateY(${lerp(-60, -6, i)}deg) scale(${.7 + .3 * i})`;
+    const t = $("#s6t"); t.style.opacity = seg(lt, .5, 1.0); t.style.transform = `translateX(${(1 - eo(seg(lt, .5, 1.3))) * 60}px)`;
+  },
+};
+
+window.render = async function (t) {
+  imgWait.length = 0;
+  $("#b1").style.transform = `translate(${300 + Math.sin(t * .15) * 380}px, ${-120 + Math.cos(t * .12) * 140}px)`;
+  $("#b2").style.transform = `translate(${1250 + Math.cos(t * .1) * 260}px, ${520 + Math.sin(t * .13) * 160}px)`;
+  $("#grid").style.transform = `translate(${-(t * 6) % 80}px, ${-(t * 3) % 80}px)`;
+  for (const [id, [a, b]] of Object.entries(DATA.sc)) {
+    const el = document.getElementById(id), al = sceneAlpha(t, a, b);
+    el.style.opacity = al; el.style.visibility = al > 0 ? "visible" : "hidden";
+    if (al > 0) U[id](t - a);
+  }
+  const cur = Object.values(DATA.vo).find((v) => t >= v.at - .05 && t <= v.at + v.dur + .2);
+  const cap = $("#cap");
+  if (cur) { cap.textContent = cur.cap || cur.text; cap.style.opacity = Math.min(seg(t, cur.at - .05, cur.at + .15), 1 - seg(t, cur.at + cur.dur + .02, cur.at + cur.dur + .2)); }
+  else cap.style.opacity = 0;
+  $("#prog").style.width = (t / DATA.dur * 100) + "%";
+  $("#fade").style.opacity = Math.max(1 - seg(t, 0, .5), seg(t, DATA.dur - .8, DATA.dur));
+  await Promise.all(imgWait);
+};
+</script>
+</body></html>
