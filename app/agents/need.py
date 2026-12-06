@@ -93,6 +93,28 @@ def named_types(text: str, types: list[str]) -> list[str]:
                                     for h in heads(t) for w in words)]
 
 
+_CLAUSE = re.compile(r"[^,.;!?]+[,.;!?]?")
+_HAVE = re.compile(r"(?<![а-яё])(?:есть|имеется|имею)(?![а-яё])(?!\s+ли(?![а-яё]))", re.I)
+_LACK = re.compile(r"(?<![а-яё])(?:нет|нету|не\s+имею|не\s+имеется)(?![а-яё])", re.I)
+
+
+def owned(text: str, types: list[str]) -> list[str]:
+    """Types the buyer says they already have («перфоратор есть», «у меня есть дрель»): not what to look for.
+    A question («есть ли перфоратор до 5000?») asks about stock, so it is not ownership."""
+    out: list[str] = []
+    for c in _CLAUSE.findall(text):
+        if c.rstrip().endswith("?") or not _HAVE.search(c) or _LACK.search(c):
+            continue
+        out += [t for t in named_types(c, types) if t not in out]
+    return out
+
+
+def wanted_types(text: str, types: list[str]) -> list[str]:
+    """Types the text names as something to buy: named, minus those the buyer already has."""
+    have = set(owned(text, types))
+    return [t for t in named_types(text, types) if t not in have]
+
+
 def _ask(prompt: str) -> str:
     s = get_settings()
     from app.agents import buyer_agent  # provider choice lives there

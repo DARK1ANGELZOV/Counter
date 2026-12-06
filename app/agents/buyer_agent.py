@@ -173,10 +173,11 @@ def _resolve_need(args: dict[str, Any], out: dict[str, Any], buyer: str) -> dict
     types = need.product_types()
     query = str(args.get("query") or "")
     task = _TURN_TEXT.get() or query
-    named = need.named_types(f"{query} {task}", types)
+    have = set(need.owned(task, types))  # «перфоратор есть»: the buyer needs what goes with it, not another one
+    named = [t for t in need.named_types(f"{query} {task}", types) if t not in have]
     if named and need.fits(out["result"], named):
         return out
-    picked = named[:need.MAX_TYPES] if named else need.resolve(task, types, buyer)
+    picked = named[:need.MAX_TYPES] if named else [t for t in need.resolve(task, types, buyer) if t not in have]
     if not picked:
         return out
     runs = [tools.run("find_offers", {**args, "query": t}, buyer, "agent") for t in picked]
@@ -202,7 +203,8 @@ def _search_first(messages: list[Any], buyer: str, events: list[dict[str, Any]],
     If the request is solved by product types the catalog has, search in code and let the model answer from it.
     Off-topic requests resolve to no type and keep the model's reply (and the scope policy below)."""
     types = need.product_types()
-    if not (need.named_types(text, types) or need.resolve(text, types, buyer)):
+    have = set(need.owned(text, types))
+    if not (need.wanted_types(text, types) or [t for t in need.resolve(text, types, buyer) if t not in have]):
         return
     out = _run_tool("find_offers", {"query": text[:200]}, buyer, events)
     if not (out["ok"] and out["result"].get("total_offers")):

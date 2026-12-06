@@ -151,3 +151,22 @@ def test_search_first_after_a_blocked_watch(monkeypatch: pytest.MonkeyPatch, env
     evs = ba.chat(sid, "перфоратор подешевле")
     assert [(e["name"], e["ok"]) for e in evs if e["type"] == "tool"] == [("watch_price", False), ("find_offers", True)]
     assert [e["text"] for e in evs if e["type"] == "assistant"] == ["Дешевле всего Перфоратор Альфа."]
+
+
+def test_what_the_buyer_already_has_is_not_searched_for() -> None:
+    types = ["перфоратор", "бур по бетону", "дрель", "перчатки рабочие"]
+    t = "Надо просверлить бетонную стену под полку, перфоратор есть. До 1000 рублей"
+    assert need.owned(t, types) == ["перфоратор"] and need.wanted_types(t, types) == []
+    assert need.wanted_types("у меня есть дрель, нужен бур по бетону", types) == ["бур по бетону"]
+    assert need.owned("Есть ли перфоратор до 5000?", types) == []        # a question about stock
+    assert need.owned("перфоратора нет, нужен перфоратор", types) == []
+
+
+def test_agent_searches_what_goes_with_an_owned_tool(monkeypatch: pytest.MonkeyPatch, env: dict[str, Any]) -> None:
+    need._cache.update(at=0.0, types=[])
+    monkeypatch.setattr(need, "_ask", lambda prompt: "1, 2")           # the model also offers a perforator
+    ba._TURN_TEXT.set("просверлить бетонную стену, перфоратор есть")
+    out = ba._run_tool("find_offers", {"query": "перфоратор для бетона"}, "bench:t", [])
+    assert out["result"]["understood_as"]["product_types"] == ["бур по бетону"]
+    names = [o["name"] for g in out["result"]["shops"] for o in g["offers"]]
+    assert names and not any(n.startswith("Перфоратор") for n in names)
