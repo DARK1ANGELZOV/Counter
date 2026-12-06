@@ -180,3 +180,25 @@ body.chatting footer.eco{display:none}
 @keyframes yk-walk{0%,100%{transform:translateX(-4px) rotate(-2deg)}50%{transform:translateX(4px) rotate(2deg) translateY(-3px)}}
 @keyframes yk-puzzle{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-5deg)}90%{transform:rotate(3deg)}}
 @media(prefers-reduced-motion:reduce){.mascot img{animation:none!important}}
+
+/* --- 2026-12-06 cosmetics: hero picture, compact empty cart, settings in the menu, quiet wake indicator --- */
+.hero-pic{float:right;width:min(330px,40%);height:auto;margin:-12px 0 8px 18px;filter:drop-shadow(0 18px 30px rgba(10,37,64,.12));animation:hero-float 6s ease-in-out infinite}
+@keyframes hero-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(max-width:640px){.hero-pic{width:132px;margin:-4px 0 4px 10px}}
+@media(prefers-reduced-motion:reduce){.hero-pic{animation:none}}
+.layout.cart-idle{grid-template-columns:minmax(0,1fr) 200px}
+.cart-empty{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink-2);font-size:14px;cursor:default;outline:none}
+.cart-empty .pi{width:22px;height:22px;color:var(--ink)}
+.cart-empty::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 8px);width:240px;padding:10px 12px;border-radius:12px;background:var(--navy);color:#fff;font-size:13px;font-weight:500;line-height:1.4;
+  box-shadow:var(--sh-3);opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s;pointer-events:none;z-index:5}
+.cart-empty:hover::after,.cart-empty:focus-visible::after{opacity:1;transform:none}
+.composer{margin-top:10px}
+.settings{border-top:1px solid var(--line);padding-top:10px;margin-bottom:12px;display:grid;gap:8px}
+.settings .set-h{margin:0;font-weight:600}
+.settings .modesw,.settings .voicerow{padding-top:0}
+.settings .voicerow .muted{display:block;flex-basis:100%}
+.composer .mic.wake{box-shadow:0 0 0 2px var(--primary-100);position:relative}
+.composer .mic.wake::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#00A07A;box-shadow:0 0 0 2px var(--surface);animation:wake-dot 2.4s ease-in-out infinite}
+@keyframes wake-dot{0%,100%{opacity:1}50%{opacity:.35}}
+.enot{padding:5px 8px 5px 5px;gap:8px;font-size:13px;bottom:86px;max-width:min(420px,90vw)}
+.enot .orb{width:28px;height:28px}

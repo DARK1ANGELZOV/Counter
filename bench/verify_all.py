@@ -1221,7 +1221,8 @@ def voice_checks(pw: Any) -> None:
         wav = _fixture(f"{cid.lower()}_microphone.wav", command)
         browser, pg, net = _voice_browser(pw, wav, mode)
         try:
-            need(pg.is_visible("#voiceRow"), "нет голосовой панели")
+            pg.click("#menuBtn")                      # «Слушать «Енот»» lives in the menu, under «Настройки»
+            need(pg.is_visible("#voiceRow"), "нет голосовой панели в настройках")
             t0 = time.monotonic()
             pg.click("#wakeBtn")
             pg.wait_for_function("document.querySelector('#enot').dataset.state === 'idle'", timeout=120000)
@@ -1262,6 +1263,7 @@ def voice_checks(pw: Any) -> None:
                        wake=False)
         browser, pg, net = _voice_browser(pw, wav, "fast")
         try:
+            pg.click("#menuBtn")
             pg.click("#wakeBtn")
             pg.wait_for_function("document.querySelector('#enot').dataset.state === 'idle'", timeout=120000)
             pg.wait_for_timeout(25000)  # the phrase plays about twice

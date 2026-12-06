@@ -27,9 +27,11 @@ function vState(st, text) {
   const orb = $("#enot");
   if (!orb) return;
   orb.dataset.state = st;
-  orb.hidden = st === "off";
+  orb.hidden = ["off", "idle", "loading"].includes(st) && !text;  // waiting for «Енот»: only the mic shows it
   $("#enotText").textContent = text ?? STATES[st] ?? "";
   $("#micBtn")?.classList.toggle("on", ["listen", "stt"].includes(st));
+  const mic = $("#micBtn");
+  if (mic) { mic.classList.toggle("wake", V.wakeOn && ["idle", "loading"].includes(st)); mic.title = V.wakeOn ? "Скажите «Енот» — и просьбу. Или нажмите и говорите" : "Нажмите и говорите"; }
 }
 
 async function startMic() {
@@ -212,7 +214,7 @@ async function initVoice(available) {
   if (!V.available) return;
   $("#micBtn").hidden = false;
   $("#micBtn").onclick = pushToTalk;
-  $("#wakeBtn").onclick = () => (V.wakeOn ? disableWake() : enableWake());
+  $("#wakeBtn").onclick = () => { if (V.wakeOn) disableWake(); else { enableWake(); closeSheets(); } };
   $("#enotStop").onclick = () => { V.capturing = false; V.cap = []; V.audio?.pause(); resume(); };
   renderWakeBtn();
   const qp = new URLSearchParams(location.search);

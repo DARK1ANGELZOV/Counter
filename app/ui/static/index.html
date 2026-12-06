@@ -23,7 +23,7 @@
 <div class="layout">
   <main class="convo-col">
     <section id="home" class="home">
-      <figure class="mascot hero" data-s="idle"><img src="/static/mascot/idle.webp" alt="Енот — помощник Прилавка" width="224" height="152"><figcaption>Енот — ваш помощник в покупках</figcaption></figure>
+      <img class="hero-pic" src="/static/hero.webp" alt="" width="720" height="629" decoding="async">
       <p class="eyebrow" id="eyebrow">ИИ-помощник для покупок</p>
       <h1>Что ищем <em>сегодня?</em></h1>
       <p class="lead">Опишите задачу своими словами — помощник найдёт варианты сразу в нескольких магазинах, сравнит итоговую цену с доставкой и поможет оплатить.</p>
@@ -37,15 +37,6 @@
       <a class="ext-promo" href="/extension"><b>Расширение для браузера</b><span>Открываете товар в любом магазине — сразу видите, нет ли дешевле. Недавние просмотры станут подсказками здесь.</span></a>
     </section>
     <section id="convo" class="convo" aria-live="polite"></section>
-    <div class="voicerow" id="voiceRow" hidden>
-      <button type="button" class="vbtn" id="wakeBtn" aria-pressed="false">Слушать «Енот»</button>
-      <span class="muted small">Слово «Енот» распознаётся в браузере; на сервер уходит только фраза после него, запись не хранится.</span>
-    </div>
-    <div class="modesw" id="modeSw" hidden role="radiogroup" aria-label="Режим поиска">
-      <button type="button" data-m="ai" role="radio">ИИ-помощник</button><button type="button" data-m="fast" role="radio">Быстрый поиск</button>
-      <span class="muted small" id="modeHint"></span>
-      <button type="button" class="vbtn place" id="placeBtn" title="Где удобно забрать товар"><i data-ic="pin"></i> <span id="placeText">Указать район</span></button>
-    </div>
     <form id="composer" class="composer">
       <button type="button" class="btn btn-s mic" id="micBtn" hidden aria-label="Сказать голосом"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <label for="msg" class="sr">Запрос</label>
@@ -72,12 +63,23 @@
     <div class="field" style="margin-top:14px"><label class="small muted" for="histQ">История ваших поисков и диалогов</label>
       <input class="input" id="histQ" type="search" placeholder="Найти: перфоратор, бур, DeWalt…" autocomplete="off"></div>
     <div id="histList" class="hist"></div>
+    <div class="settings" aria-label="Настройки">
+      <p class="small muted set-h">Настройки</p>
+      <div class="modesw" id="modeSw" hidden role="radiogroup" aria-label="Режим поиска">
+        <button type="button" data-m="ai" role="radio">ИИ-помощник</button><button type="button" data-m="fast" role="radio">Быстрый поиск</button>
+        <span class="muted small" id="modeHint"></span>
+      </div>
+      <div class="voicerow" id="voiceRow" hidden>
+        <button type="button" class="vbtn" id="wakeBtn" aria-pressed="false">Слушать «Енот»</button>
+        <span class="muted small">Скажите «Енот» — и просьбу. Слово распознаётся в браузере; на сервер уходит только фраза после него, запись не хранится.</span>
+      </div>
+    </div>
     <nav class="menu-links" aria-label="Разделы">
       <button type="button" data-menu="orders"><i data-ic="box"></i>Мои заказы</button>
       <button type="button" data-menu="watches"><i data-ic="watch"></i>Мои поручения</button>
       <button type="button" data-menu="tg"><i data-ic="bell"></i>Уведомления в Telegram</button>
       <button type="button" data-menu="cards"><i data-ic="card"></i>Сохранённые карты</button>
-      <button type="button" data-menu="place"><i data-ic="pin"></i>Район для самовывоза</button>
+      <button type="button" data-menu="place"><i data-ic="pin"></i><span id="placeText">Район для самовывоза</span></button>
       <a href="/extension"><i data-ic="puzzle"></i>Расширение для браузера</a>
       <a href="/merchant"><i data-ic="shop"></i>Магазинам: подключение</a>
       <a href="/lab"><i data-ic="team"></i>Для команды</a>

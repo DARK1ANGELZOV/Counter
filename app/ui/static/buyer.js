@@ -221,8 +221,8 @@ function fastSummary(list, near) {
 
 /* ---------------- place (district) */
 S.place = localStorage.getItem("prilavok_place") || "";
-function renderPlace() { $("#placeText").textContent = S.place ? S.place : "Указать район"; $("#placeBtn").classList.toggle("on", !!S.place); }
-$("#placeBtn").onclick = () => { $("#placeInput").value = S.place; openSheet("#placeSheet"); };
+function renderPlace() { $("#placeText").textContent = S.place ? `Район: ${S.place}` : "Район для самовывоза"; }
+function openPlace() { closeSheets(); $("#placeInput").value = S.place; openSheet("#placeSheet"); }
 $("#placeSave").onclick = () => { S.place = $("#placeInput").value.trim().slice(0, 120); localStorage.setItem("prilavok_place", S.place); renderPlace(); closeSheets(); };
 $("#placeClear").onclick = () => { S.place = ""; localStorage.removeItem("prilavok_place"); renderPlace(); closeSheets(); };
 renderPlace();
@@ -507,7 +507,8 @@ async function renderCart() {
   const body = gs.length ? `<div class="cart-h"><h2>Корзина</h2><span class="muted small">${plural(gs.length, "магазин", "магазина", "магазинов")}</span></div>` +
     (gs.length > 1 ? `<p class="muted small">Каждый магазин оформляет и принимает оплату отдельно: это разные продавцы.</p>` : "") +
     gs.map((g) => groupHtml(g, S.quotes[g.shop_id])).join("") :
-    S.order ? "" : `<div class="state"><div class="ico">${ic("cart")}</div><b>Корзина пуста</b><p class="muted small">Добавляйте товары из подборки. Здесь будет видна итоговая сумма с получением по каждому магазину.</p></div>`;
+    S.order ? "" : `<div class="cart-empty" tabindex="0" data-tip="Добавляйте товары из подборки. Здесь будет видна итоговая сумма с получением по каждому магазину.">${ic("cart")}<b>Корзина пуста</b></div>`;
+  $(".layout").classList.toggle("cart-idle", !gs.length && !S.order);
   const html = (S.order ? orderPanel(S.order) : "") + body;
   const active = document.activeElement?.dataset?.addr;
   $("#cartCol").innerHTML = html; $("#cartSheetBody").innerHTML = html;
@@ -897,7 +898,7 @@ document.addEventListener("click", (e) => {
   if (m.dataset.menu === "cards") openCards();
   if (m.dataset.menu === "watches") openWatches();
   if (m.dataset.menu === "tg") linkTelegram();
-  if (m.dataset.menu === "place") { closeSheets(); $("#placeBtn").click(); }
+  if (m.dataset.menu === "place") openPlace();
 });
 
 /* ---------------- комплект из нескольких товаров: где что купить с учётом доставки каждого магазина */
