@@ -333,12 +333,14 @@ def _pay(ctx: Any, page: Any, root: str, outcome: str, keep: bool = False) -> di
     """Click «Оплатить» and pay on the page that opens: the labelled simulator or the REAL YooKassa test page
     (test card, see bench/yk_pay.py). keep=True leaves the payment page open (to retry with another card)."""
     from bench.yk_pay import is_yookassa, pay_on_page
+    # A retry after a browser timeout finds the link already issued: the buyer reopens the same payment page
+    btn = f"{root} [data-pay], {root} [data-open-pay]"
     try:
-        page.wait_for_selector(f"{root} [data-pay]", timeout=30000)
+        page.wait_for_selector(btn, timeout=30000)
     except Exception as e:
         raise AssertionError(f"нет кнопки оплаты; на панели: {page.inner_text(root)[:400]!r}") from e
     with ctx.expect_page() as pp:
-        page.click(f"{root} [data-pay]")
+        page.locator(btn).first.click()
     pay = pp.value
     pay.wait_for_load_state("domcontentloaded")
     for _ in range(40):

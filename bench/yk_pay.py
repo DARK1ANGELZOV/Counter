@@ -46,9 +46,15 @@ def pay_on_page(pg: Any, outcome: str, timeout_s: int = 60) -> dict[str, Any]:
     pg.fill("input[name=security-code]", "123")
     pg.locator("button").filter(has_text=re.compile(r"Заплатить|Pay")).first.click()
     three_ds = False
-    for _ in range(timeout_s):
+    for sec in range(timeout_s):
         pg.wait_for_timeout(1000)
         body = _text(pg)
+        # the test page sometimes ignores the first click and keeps showing the filled form: press it once more
+        # (same payment object, so this cannot charge twice)
+        if sec == 25 and pg.locator("input[name=card-number]").first.is_visible():
+            pay = pg.locator("button").filter(has_text=re.compile(r"Заплатить|Pay")).first
+            if pay.is_visible() and pay.is_enabled():
+                pay.click()
         if "/success" in pg.url and "Успешно" in body:
             return {"result": "success", "three_ds": three_ds, "text": body[:400]}
         if outcome in DECLINE_TEXT and DECLINE_TEXT[outcome] in body:
