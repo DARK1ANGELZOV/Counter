@@ -190,3 +190,14 @@ def test_backup_script_rotation(env: Any, tmp_path: Any) -> None:
     left = [p for p in d.glob("prilavok-*.db.gz") if p.name.count("-") == 1]
     assert 14 <= len(left) <= 14 + 9  # two weeks of dailies + one per week for 8 weeks
     assert out.exists()  # tagged pre-deploy copies are kept 30 days
+
+
+def test_english_entry_and_language_layer_on_every_page(client: Any) -> None:
+    """/en opens the English version; Russian is the default; every page loads the language layer before its scripts."""
+    r = client.get("/en", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/?lang=en"
+    from app.api.pages import PAGES
+    for path in ["/", *[f"/{p}" for p in PAGES]]:
+        html = client.get(path).text
+        assert '<html lang="ru">' in html and html.index("/static/i18n.js") < html.index("</head>"), path
+    assert client.get("/static/i18n.js").status_code == 200

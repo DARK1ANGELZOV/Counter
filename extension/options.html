@@ -11,7 +11,8 @@
     <b>Что отправляется</b>
     <p>Только название товара, цена и валюта — на сервер Прилавка (<span id="apiShow"></span>). Адрес страницы и название сайта не отправляются. Список недавно просмотренных товаров хранится только в этом браузере, его можно очистить.</p>
     <b>Чего расширение не делает</b>
-    <p>Не читает формы, пароли, корзину и данные карты. Не покупает и не платит. Не показывает рекламу.</p>
+    <p>Не читает формы, пароли, корзину и данные карты. Не покупает и не платит. Не показывает рекламу и не загружает код из интернета. Пока проверка выключена, страницы не читаются совсем.</p>
+    <p class="small"><a href="https://counter.techgems.ru/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a></p>
   </div>
   <div class="card">
     <label class="sw"><input type="checkbox" id="enabled"><span><b>Проверять цены на страницах товаров</b><br><span class="muted small">Без этого расширение ничего никуда не отправляет.</span></span></label>
@@ -24,7 +25,7 @@
   <div class="card">
     <div class="row"><b>История</b><span class="sp"></span><button class="btn btn-s" id="clear">Очистить недавние просмотры</button></div>
   </div>
-  <details class="card"><summary class="muted small" style="cursor:pointer">Для разработчиков</summary>
+  <details class="card" id="dev" hidden><summary class="muted small" style="cursor:pointer">Для разработчиков</summary>
     <p class="small">Адрес сервера Прилавка</p><input class="input" id="apiBase">
     <label class="sw"><input type="checkbox" id="testMode"><span class="small">Режим автотестов (карточка доступна тестам)</span></label>
   </details>

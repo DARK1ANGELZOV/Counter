@@ -23,6 +23,11 @@
     return;
   }
 
+  // Before consent the page is not read at all — not even locally. Same for sites the user excluded.
+  if (!settings.enabled || (settings.excluded || []).includes(location.hostname)) {
+    chrome.runtime.onMessage.addListener((msg, _s, reply) => { if (msg.type === "get-product") reply(null); });
+    return;
+  }
   let lastKey = null;
   let current = null;
 
@@ -94,5 +99,7 @@
   // Single-page shops change the product without reloading the page.
   let href = location.href;
   setInterval(() => { if (location.href !== href) { href = location.href; setTimeout(run, 600); } }, 800);
-  new MutationObserver(() => { if (!current?.product) setTimeout(run, 400); }).observe(document.head || document.documentElement, { childList: true, subtree: true });
+  let pending = 0;  // pages that keep changing their head must not trigger a check on every mutation
+  new MutationObserver(() => { if (current?.product || pending) return; pending = setTimeout(() => { pending = 0; run(); }, 600); })
+    .observe(document.head || document.documentElement, { childList: true, subtree: true });
 })();

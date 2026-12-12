@@ -75,6 +75,9 @@ a{color:inherit} button,input,select,textarea{font:inherit;color:inherit}
 @media(min-width:861px){.sheet{top:0;right:0;bottom:0;width:min(520px,100vw);transform:translateX(105%);border-radius:var(--r-xl) 0 0 var(--r-xl)}}
 @media(max-width:860px){.sheet{left:0;right:0;bottom:0;max-height:92vh;transform:translateY(105%);border-radius:var(--r-xl) var(--r-xl) 0 0}}
 .sheet.on{transform:none}
+/* a closed drawer is not just moved off-screen: hidden, so its shadow does not leak at the window edge */
+.sheet{visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s linear .25s}
+.sheet.on{visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .sheet-h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
 .sheet-h h3{margin:0;font-size:17px;flex:1}
 .sheet-b{padding:18px;overflow:auto;flex:1}
@@ -124,19 +127,31 @@ h1,h2,h3{letter-spacing:-.01em} h1{font:700 clamp(28px,4.4vw,44px)/1.08 var(--f-
 .eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px var(--primary-100)}
 
 /* ecosystem footer band */
-.eco{background:radial-gradient(120% 140% at 100% 0,#123A7A 0,var(--navy) 55%);color:#fff;margin-top:40px}
-.eco-in{max-width:1280px;margin:0 auto;padding:40px 20px 28px;display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:end}
-.eco-k{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9CC8FF}
-.eco-k i{width:30px;height:30px;border-radius:9px;background:var(--primary);display:grid;place-items:center;font:700 14px var(--f);font-style:normal;color:#fff}
-.eco h2{font:700 clamp(24px,3.4vw,36px)/1.12 var(--f-d);letter-spacing:-.025em;margin:12px 0 10px;color:#fff}
-.eco h2 span{background:linear-gradient(90deg,#5AA9FF,#9CC8FF);-webkit-background-clip:text;background-clip:text;color:transparent}
-.eco p{margin:0;color:#B8C7DA;font-size:14.5px;max-width:58ch}
-.eco-tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-.eco-tags span{padding:7px 12px;border-radius:999px;border:1px solid rgba(156,200,255,.35);background:rgba(0,112,240,.14);color:#DCEBFF;font-size:13px;font-weight:500;white-space:nowrap}
-.eco-b{max-width:1280px;margin:0 auto;padding:14px 20px 26px;border-top:1px solid rgba(156,200,255,.18);display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:#8FA5C0}
-.eco-b a{color:#DCEBFF;text-decoration:none}.eco-b a:hover{text-decoration:underline}
-.eco-b .sp{flex:1}
-@media(max-width:860px){.eco-in{grid-template-columns:1fr;padding:32px 16px 22px}.eco-tags{justify-content:flex-start}.eco-b{padding:14px 16px 24px}}
+.eco{background:radial-gradient(120% 160% at 100% 0,#123A7A 0,var(--navy) 55%);color:#fff;margin-top:40px}
+.eco-in{max-width:1280px;margin:0 auto;padding:36px 20px 26px}
+.eco-brand{display:flex;align-items:center;flex-wrap:wrap;gap:14px 20px;margin-bottom:28px}
+.eco-logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:700 22px/1 var(--f-d);letter-spacing:-.02em}
+.eco-logo i{width:34px;height:34px;border-radius:10px;background:var(--primary);display:grid;place-items:center;font:700 18px var(--f-d);font-style:normal;color:#fff}
+.eco-sep{width:1px;height:34px;background:rgba(156,200,255,.28)}
+.eco-award{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16px;color:#fff}
+.eco-award b{color:#5AA9FF;font-weight:700}
+.eco-award em{font-style:normal;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(255,197,49,.14);color:#FFD36B;border:1px solid rgba(255,197,49,.35)}
+.eco-cup.pi{width:30px;height:30px;color:#FFC531;--pi-a:#FFC531;--pi-o:.35}
+.eco h2{font:700 clamp(24px,3vw,34px)/1.15 var(--f-d);letter-spacing:-.025em;margin:0 0 12px;color:#fff}
+.eco h2 span{color:#5AA9FF}
+.eco p{margin:0;color:#B8C7DA;font-size:15px;line-height:1.6;max-width:62ch}
+.eco-b{max-width:1240px;margin:0 auto;padding:16px 0 24px;border-top:1px solid rgba(156,200,255,.18);display:grid;gap:14px;font-size:13px;color:#8FA5C0}
+@media(max-width:1280px){.eco-b{margin:0 20px}}
+.eco-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}
+.eco-nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.eco-nav a{color:#DCEBFF;text-decoration:none;font-size:13.5px;font-weight:500;padding:4px 0 6px;border-bottom:2px solid transparent}
+.eco-nav a:hover{color:#fff;border-bottom-color:rgba(90,169,255,.5)}
+.eco-nav a.on{color:#fff;border-bottom-color:#2F8CFF}
+.eco-copy{color:#C9D6E6}
+.eco-help{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border-radius:999px;border:1px solid rgba(90,169,255,.55);background:rgba(0,112,240,.12);color:#fff;text-decoration:none;font-weight:600;font-size:14px;transition:background .15s,border-color .15s}
+.eco-help:hover{background:rgba(0,112,240,.28);border-color:#5AA9FF}
+.eco-help .pi{width:18px;height:18px;color:#5AA9FF;--pi-a:#5AA9FF;--pi-o:.3}
+@media(max-width:860px){.eco-in{padding:30px 16px 22px}.eco-b{margin:0 16px}.eco-sep{display:none}.eco-nav{gap:4px 18px}}
 
 /* responsive labels */
 .xs{display:none}
@@ -163,3 +178,28 @@ h1,h2,h3{letter-spacing:-.01em} h1{font:700 clamp(28px,4.4vw,44px)/1.08 var(--f-
 a:hover .pi .pi-a,button:hover .pi .pi-a{transform:translate(.4px,.3px);opacity:1;transition:transform .18s,opacity .18s}
 .pi .pi-a{transition:transform .25s,opacity .25s}
 @media (prefers-reduced-motion:reduce){.pi .pi-a{transition:none}}
+
+/* Language switch (static/i18n.js builds it): a header button of the same family as the cart and account buttons,
+   the site's globe icon, a two-item menu with the current language checked. */
+.lang{position:relative;flex:none}
+.lang-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 10px 0 9px;border-radius:12px;border:1px solid var(--line-2,#C9D2DC);background:var(--surface,#fff);color:var(--ink,#0A2540);font:600 13.5px/1 var(--f,system-ui);letter-spacing:.02em;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.lang-btn:hover,.lang.on .lang-btn{border-color:var(--primary,#0070F0)}
+.lang.on .lang-btn{box-shadow:0 0 0 3px var(--primary-50,#EFF6FF)}
+.lang-btn:focus-visible{outline:2px solid var(--primary,#0070F0);outline-offset:2px}
+.lang-btn .pi{width:19px;height:19px}
+.lang-btn .chev{width:10px;height:10px;color:var(--mute,#607590);transition:transform .2s}
+.lang.on .lang-btn .chev{transform:rotate(180deg)}
+.lang-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:212px;padding:6px;margin:0;list-style:none;background:var(--surface,#fff);border:1px solid var(--line,#E1E6EC);border-radius:14px;box-shadow:var(--sh-2,0 8px 28px rgba(10,37,64,.1));opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top right;visibility:hidden;transition:opacity .16s,transform .16s,visibility 0s linear .16s}
+.lang.on .lang-menu{opacity:1;transform:none;visibility:visible;transition:opacity .16s,transform .16s}
+.lang-menu button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px 1fr 18px;align-items:center;gap:10px;width:100%;padding:9px 10px 9px 8px;border-radius:10px;cursor:pointer;font:500 14.5px/1.2 var(--f,system-ui);color:var(--ink,#0A2540)}
+.lang-menu button:hover,.lang-menu button:focus-visible{background:var(--surface-2,#EDF0F3)}
+.lang-menu button:focus-visible{outline:2px solid var(--primary,#0070F0);outline-offset:-2px}
+.lang-menu .code{display:grid;place-items:center;height:26px;border-radius:7px;background:var(--surface-2,#EDF0F3);color:var(--ink-2,#344860);font:700 11.5px/1 var(--f,system-ui);letter-spacing:.06em}
+.lang-menu [aria-checked=true] .code{background:var(--ink,#0A2540);color:#fff}
+.lang-menu small{display:block;margin-top:2px;font-size:12.5px;color:var(--mute,#607590);font-weight:400}
+.lang-menu .tick{width:18px;height:18px;color:var(--primary,#0070F0);visibility:hidden}
+.lang-menu [aria-checked=true] .tick{visibility:visible}
+@media(max-width:640px){.lang-btn{width:40px;padding:0;justify-content:center}
+.lang-btn .cur,.lang-btn .chev{display:none}}
+@media(prefers-reduced-motion:reduce){.lang-menu,.lang-btn .chev{transition:none}}
+html:not([lang=en]) .en-only{display:none}

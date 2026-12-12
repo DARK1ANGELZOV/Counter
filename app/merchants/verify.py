@@ -14,7 +14,7 @@ from app.merchants import registry
 def run_checks(shop_id: str) -> dict[str, Any]:
     shop = registry.get_shop(shop_id)
     results: list[dict[str, Any]] = []
-    gw_label = "ЮKassa MCP" if shop["payment_mode"] == "yookassa_mcp" else "СИМУЛЯТОР (не ЮKassa)"
+    gw_label = {"yookassa_mcp": "ЮKassa MCP", "yookassa_api": "ЮKassa API"}.get(shop["payment_mode"], "СИМУЛЯТОР (не ЮKassa)")
     t_all = time.monotonic()
 
     def check(name: str, fn: Any) -> Any:

@@ -117,11 +117,12 @@ def order_view(order_id: str, buyer_id: str | None) -> dict[str, Any]:
         attempts = [dict(a) for a in conn.execute(
             "SELECT attempt_no,status,payment_id,amount,currency,confirmation_url,cancel_party,cancel_reason,kind "
             "FROM payment_attempts WHERE order_id=? ORDER BY attempt_no", (order_id,)).fetchall()]
-        shop_row = conn.execute("SELECT name, payment_mode FROM shops WHERE shop_id=?", (o["shop_id"],)).fetchone()
+        shop_row = conn.execute("SELECT name, CASE WHEN gateway='api' THEN 'yookassa_api' ELSE payment_mode END AS payment_mode "
+                                "FROM shops WHERE shop_id=?", (o["shop_id"],)).fetchone()
         shop_name, payment_mode = shop_row[0], shop_row[1]
     return {
         "order_id": o["order_id"], "shop_id": o["shop_id"], "shop_name": shop_name,
-        "payment_gateway": "ЮKassa MCP" if payment_mode == "yookassa_mcp" else "СИМУЛЯТОР (не ЮKassa)",
+        "payment_gateway": {"yookassa_mcp": "ЮKassa MCP", "yookassa_api": "ЮKassa API"}.get(payment_mode, "СИМУЛЯТОР (не ЮKassa)"),
         "status": o["status"], "status_text": state.LABELS.get(o["status"], o["status"]),
         "items": json.loads(o["items_json"]), "total": o["total"], "currency": o["currency"],
         "subtotal": o.get("subtotal") or o["total"], "delivery_cost": o.get("delivery_cost") or "0.00",

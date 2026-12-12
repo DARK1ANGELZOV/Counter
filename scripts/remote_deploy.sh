@@ -13,21 +13,45 @@ TAR_KEEP=(--exclude=./.env --exclude=./.venv --exclude=./data --exclude=./voice_
           --exclude=./docs/screens --exclude=__pycache__ --exclude=./.mypy_cache --exclude=./.ruff_cache --exclude=./.pytest_cache)
 say() { printf '\n==> %s\n' "$*"; }
 
+# CD (deploy/cd/prilavok-cd) sets CHECKS_AS=prilavok: code from a push is checked by the unprivileged service user,
+# and dependencies are installed from wheels only, so no package build script runs as root.
+CHECKS_AS="${CHECKS_AS:-}"
+
 say "dependencies (requirements.lock)"
 if ! diff -q <(grep -v '^#' "$STAGE/requirements.lock" | sort) <("$PY/pip" freeze --exclude-editable | sort) >/dev/null; then
-  "$PY/pip" install -q -r "$STAGE/requirements.lock"
+  if [ -n "$CHECKS_AS" ]; then "$PY/pip" install -q --only-binary=:all: -r "$STAGE/requirements.lock"
+  else "$PY/pip" install -q -r "$STAGE/requirements.lock"; fi
 fi
 
 say "checks in the release dir (the live app is untouched so far)"
 cd "$STAGE"
-"$PY/ruff" check app tests bench scripts
-"$PY/mypy" app
-PRILAVOK_ENV_FILE= timeout 900 "$PY/python" -m pytest -q -p no:cacheprovider
+checks() {
+  "$PY/ruff" check app tests bench scripts
+  "$PY/mypy" app
+  PRILAVOK_ENV_FILE= timeout 900 "$PY/python" -m pytest -q -p no:cacheprovider
+}
+if [ -n "$CHECKS_AS" ]; then
+  chown -R "$CHECKS_AS:$CHECKS_AS" "$STAGE"
+  runuser -u "$CHECKS_AS" -- env -i PATH=/usr/bin:/bin HOME=/tmp LANG=C.UTF-8 PY="$PY" STAGE="$STAGE" bash -euo pipefail -c '
+    cd "$STAGE"
+    "$PY/ruff" check app tests bench scripts
+    "$PY/mypy" app
+    PRILAVOK_ENV_FILE= timeout 900 "$PY/python" -m pytest -q -p no:cacheprovider'
+else
+  checks
+fi
 
 say "pre-deploy database backup"
 DB_REL="$(grep -E '^PRILAVOK_DB_PATH=' "$APP/.env" | cut -d= -f2- || true)"; DB_REL="${DB_REL:-data/prilavok.db}"
 case "$DB_REL" in /*) DB_ABS="$DB_REL" ;; *) DB_ABS="$APP/$DB_REL" ;; esac
-PRILAVOK_ENV_FILE= PRILAVOK_DB_PATH="$DB_ABS" "$PY/python" -m scripts.backup --dir /var/backups/prilavok --tag pre-deploy
+if [ -n "$CHECKS_AS" ]; then   # the database and the backup dir belong to the service user: no release code runs as root
+  runuser -u "$CHECKS_AS" -- env -i PATH=/usr/bin:/bin HOME=/tmp PRILAVOK_ENV_FILE= PRILAVOK_DB_PATH="$DB_ABS" \
+    bash -c "cd '$STAGE' && '$PY/python' -m scripts.backup --dir /var/backups/prilavok --tag pre-deploy"
+else
+  PRILAVOK_ENV_FILE= PRILAVOK_DB_PATH="$DB_ABS" "$PY/python" -m scripts.backup --dir /var/backups/prilavok --tag pre-deploy
+fi
+
+if [ -n "$CHECKS_AS" ]; then chown -R root:root "$STAGE"; fi   # the live code is root-owned, readable by the service
 
 say "code snapshot for rollback: $SNAP"
 tar czf "$SNAP" -C "$APP" "${TAR_KEEP[@]}" .

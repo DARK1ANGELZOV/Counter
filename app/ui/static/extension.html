@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="/static/i18n.js?v=12"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>Расширение Прилавка — проверка цены в любом магазине</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/ds.css">
+<link rel="stylesheet" href="/static/ds.css?v=lang2">
 <style>
 .ext{max-width:1040px;padding-bottom:20px}
 .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;padding:5vh 0 24px}
@@ -75,7 +76,7 @@ section{margin-bottom:28px}
   </section>
 </main>
 <footer data-eco></footer>
-<script src="/static/common.js"></script>
+<script src="/static/common.js?v=pay2"></script>
 <script>
 fetch("/static/prilavok-extension.json").then((r) => r.ok ? r.json() : null).then((m) => {
   if (m) document.getElementById("ver").textContent = `Версия ${m.version} · ${m.size_kb} КБ · собрано ${new Date(m.built_at * 1000).toLocaleString("ru-RU")} · SHA-256 ${m.sha256.slice(0, 16)}…`;

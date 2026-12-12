@@ -2,12 +2,14 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="/static/i18n.js?v=12"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Кабинет магазина — Прилавок</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/ds.css">
-<style>
+<link rel="stylesheet" href="/static/ds.css?v=lang2">
+<style>.pm-set{display:flex;flex-wrap:wrap;gap:8px}.pm-set label{display:flex;gap:7px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;cursor:pointer}
+
 .wrap{max-width:1180px;margin:0 auto;padding:20px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:16px 0}
 .sec{margin-top:18px}.sec h2{font-size:19px;margin:0 0 10px}
@@ -15,6 +17,28 @@
 .login img{width:180px;margin:0 auto;border-radius:20px}
 .tbl td,.tbl th{white-space:normal}.tbl .num{white-space:nowrap}
 .dem b{color:var(--primary-600)}
+.kpi b{overflow-wrap:anywhere}
+.subst{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;margin-bottom:14px}
+.subst .big{font:800 24px/1.1 var(--f-d)}
+.usage{min-width:240px;flex:1}.usage .bar{margin-top:6px}
+.pl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.pl article{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.pl article.cur{border:2px solid var(--ink);padding:15px}
+.pl .pr{font:800 24px/1 var(--f-d)}.pl .pr small{font:500 13px var(--f);color:var(--mute)}
+.pl .row{gap:6px;margin-top:auto;padding-top:8px}.pl .row .btn{flex:1}
+.demo-note{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF6E6;color:#7A4A00;font-size:13.5px}
+@media(max-width:820px){.pl{grid-template-columns:1fr}}
+.score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.score .big{font:800 54px/1 var(--f-d);letter-spacing:-.03em}
+.score .big small{font-size:20px;color:var(--mute);font-weight:600}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;min-width:140px}.bar i{display:block;height:100%;background:var(--primary)}
+.bar.low i{background:var(--err)}.bar.mid i{background:#E8A400}.bar.hi i{background:var(--ok)}
+.prob{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+.prob h4{margin:0 0 4px;font-size:15px}.prob .pts{float:right;font-weight:700;color:var(--primary-600)}
+.prob ul{margin:6px 0 0;padding-left:18px;color:var(--ink-2)}
+.snip{position:relative;background:var(--navy);color:#DCEBFF;border-radius:12px;padding:14px 16px;font:13px/1.5 var(--f-m);overflow:auto;white-space:pre-wrap;word-break:break-all}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+details summary{cursor:pointer;color:var(--primary-600);font-weight:600;margin-top:8px}
 @media(max-width:640px){.tbl thead{display:none}.tbl tr{display:grid;border-bottom:1px solid var(--line);padding:8px 0}.tbl td{border:0;padding:2px 0}}
 </style>
 </head>
@@ -36,6 +60,16 @@
   <div id="app" hidden>
     <div class="row" style="align-items:center;gap:12px"><h1 style="margin:0" id="title"></h1><span id="badges"></span></div>
     <section class="kpis" id="kpis"></section>
+    <section class="sec card pad" id="subSec"><h2><i data-ic="card"></i> Подписка</h2>
+      <div id="sub"><div class="skel" style="height:80px"></div></div></section>
+    <section class="sec card pad" id="pmSec"><h2><i data-ic="wallet"></i> Способы оплаты</h2>
+      <p class="muted small" id="pmHint"></p><div id="pm"><div class="skel" style="height:60px"></div></div></section>
+    <section class="sec card pad" id="widgetSec"><h2><i data-ic="puzzle"></i> ИИ-продавец на вашем сайте</h2>
+      <p class="muted small">Вставьте одну строку перед закрывающим тегом &lt;/body&gt; — на сайте появится кнопка чата. Помощник работает только с каталогом вашего магазина, цену считает сервер, оплата идёт на странице вашей ЮKassa.</p>
+      <div id="widget"><div class="skel" style="height:80px"></div></div></section>
+    <section class="sec card pad" id="healthSec"><h2><i data-ic="shield"></i> Качество фида и ИИ-видимость</h2>
+      <p class="muted small">Что ИИ-агент может честно сказать о ваших товарах. Считаем по вашему каталогу и каталогам других подключённых магазинов, без нейросети; формула открыта.</p>
+      <div id="health"><div class="skel" style="height:120px"></div></div></section>
     <section class="sec card pad"><h2><i data-ic="watch"></i> Спрос: покупатели ждут цену</h2>
       <p class="muted small">Поручения «купи, когда подешевеет» на ваши товары — анонимно. Снизите цену до порога — заказы оформятся сами, автопокупки оплатятся сразу.</p>
       <div id="demand"></div></section>
@@ -44,5 +78,5 @@
   </div>
 </main>
 <footer data-eco></footer>
-<script src="/static/common.js"></script><script src="/static/shop.js"></script>
+<script src="/static/common.js?v=pay2"></script><script src="/static/shop.js?v=6"></script>
 </body></html>

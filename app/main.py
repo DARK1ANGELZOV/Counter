@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__, db, worker
 from app.analytics import events as ev
-from app.api import admin, analytics, buyer, extension, health, pages, public, shop, simulator, voice, webhooks
+from app.api import admin, analytics, auth, buyer, extension, health, pages, public, shop, simulator, voice, webhooks
 from app.catalog import importer
 from app.config import get_settings
 from app.errors import PrilavokError
@@ -79,7 +79,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"ok": False, "error": e.to_dict()}, status_code=e.http_status)
 
     for r in (health.router, pages.router, public.router, buyer.router, analytics.router, shop.router, admin.router,
-              webhooks.router, simulator.router, extension.router, voice.router):
+              webhooks.router, simulator.router, extension.router, voice.router, auth.router):
         app.include_router(r)
 
     VERIFY_SCREENS.mkdir(parents=True, exist_ok=True)

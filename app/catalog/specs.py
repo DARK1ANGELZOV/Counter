@@ -60,3 +60,43 @@ def compare_specs(offers: list[dict[str, Any]]) -> dict[str, Any]:
         else:
             verdict = {"index": None, "text": "По сравнимым характеристикам предложения равны или выигрывают в разном."}
     return {"rows": rows, "scored_params": len(scored), "verdict": verdict}
+
+
+# «самый мощный / лёгкий / тихий / долгий…»: buyer's word → parameter fragment and direction (+1 more is better)
+CRITERIA = [(r"мощн|сильн|powerful", "мощность", 1), (r"энерги\w* удар|удар", "энергия удара", 1), (r"л[её]гк|light", "вес", -1),
+            (r"тих|бесшумн|quiet", "шум", -1), (r"долг\w* работ|автономн|дольше|battery", "время работы", 1),
+            (r"[её]мк|capacity", "ёмкость", 1), (r"быстр|скорост|fast", "скорость", 1), (r"широк\w* скаш", "ширина скашивания", 1),
+            (r"длинн", "длина", 1), (r"памят|vram", "видеопамять", 1), (r"ядер|многопоточ|cores", "ядер", 1)]
+
+
+def criterion(text: str) -> tuple[str, int] | None:
+    t = text.lower()
+    for rx, key, d in CRITERIA:
+        if re.search(rx, t):
+            return key, d
+    return None
+
+
+def rank(offers: list[dict[str, Any]], key: str, d: int | None = None) -> dict[str, Any]:
+    """Order offers by one numeric parameter from the feeds. Offers without the parameter are listed separately:
+    they are not ranked, because the shop did not give the value."""
+    d = d or direction(key) or 1
+    k = key.lower()
+    rows: list[dict[str, Any]] = []
+    missing: list[dict[str, Any]] = []
+    for o in offers:
+        params = o.get("params") or {}
+        pk = next((p for p in params if k in p.lower()), None)
+        n = number(params[pk]) if pk else None
+        (missing if n is None else rows).append({"offer": o, "param": pk, "value": params.get(pk) if pk else None, "n": n})
+    rows.sort(key=lambda r: (-d * r["n"], float(r["offer"].get("total_with_cheapest_fulfillment") or r["offer"]["price"])))
+    out = [{"shop_id": r["offer"]["shop_id"], "offer_id": r["offer"]["offer_id"], "name": r["offer"]["name"],
+            "shop_name": r["offer"].get("shop_name"), "price": r["offer"]["price"], "param": r["param"], "value": r["value"],
+            "availability": r["offer"].get("availability")} for r in rows]
+    best = out[0] if out else None
+    text = None
+    if best:
+        text = (f"По параметру «{best['param']}» лучший — «{best['name']}» ({best['shop_name']}): {best['value']}"
+                f" ({'больше — лучше' if d > 0 else 'меньше — лучше'}).")
+    return {"criterion": key, "better": "more" if d > 0 else "less", "ranking": out, "best": best, "verdict": text,
+            "without_value": [{"name": m["offer"]["name"], "shop_name": m["offer"].get("shop_name")} for m in missing]}

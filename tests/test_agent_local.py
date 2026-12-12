@@ -211,3 +211,13 @@ def test_the_same_rejected_call_is_not_repeated(local: Any) -> None:
     tools = [e for e in evs if e["type"] == "tool"]
     assert [e.get("policy") for e in tools] == [None, "repeated_failure"] and not tools[0]["ok"]
     assert len(fake.sent) == 2                                  # stopped on the repeat, no third model call
+
+
+def test_grounding_reads_english_thousands() -> None:
+    """English replies write 6,490 ₽: the fact check must read it, or an invented price in that form would pass unchecked."""
+    from decimal import Decimal
+
+    from app.agents import grounding
+    assert grounding.numbers_in_text("Audio Plus for 6,490\u00a0₽, 1,5 kg, 9 990,50 ₽") == {Decimal("6490.00"), Decimal("9990.50")}
+    data = [{"type": "tool", "result": {"price": "6490.00"}}]
+    assert grounding.ungrounded("for 6,490 ₽", data) == [] and grounding.ungrounded("for 5,990 ₽", data) != []

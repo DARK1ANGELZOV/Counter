@@ -11,7 +11,8 @@ id prilavok >/dev/null 2>&1 || useradd --system --home-dir "$APP" --no-create-ho
 # code: owned by root, readable by the service; data and reports: owned by the service
 mkdir -p data docs/results docs/screens voice_assets /var/backups/prilavok /opt/prilavok-releases
 chown -R prilavok:prilavok data docs/results docs/screens voice_assets /var/backups/prilavok
-chmod 700 /var/backups/prilavok /opt/prilavok-releases
+chmod 700 /var/backups/prilavok
+chmod 711 /opt/prilavok-releases               # CD checks run as the service user inside a release dir
 chown root:root .env && chmod 600 .env           # read by systemd (EnvironmentFile), not by the app user
 
 install -m 644 deploy/prilavok.service /etc/systemd/system/prilavok.service

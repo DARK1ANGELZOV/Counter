@@ -1,8 +1,11 @@
 """YML (Yandex Market Language) feed importer with SSRF and size protection."""
 from __future__ import annotations
 
+import csv
+import io
 import ipaddress
 import json
+import re
 import socket
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -156,9 +159,15 @@ def parse_yml(data: bytes) -> dict[str, Any]:
             "category": categories.get(_txt(o, "categoryId") or "", None), "params": params,
             "delivery": delivery, "pickup": pickup,
         })
+    stats = _stats(offers, len(all_offers), rejected)
+    stats |= {"shop_delivery": shop_delivery, "shop_pickup": shop_pickup, "format": "yml"}
+    return {"name": _txt(shop, "name") or _txt(shop, "company"), "offers": offers, "stats": stats}
+
+
+def _stats(offers: list[dict[str, Any]], in_feed: int, rejected: dict[str, int]) -> dict[str, Any]:
     n = len(offers) or 1
-    stats = {
-        "in_feed": len(all_offers), "accepted": len(offers), "rejected": rejected,
+    return {
+        "in_feed": in_feed, "accepted": len(offers), "rejected": rejected,
         "coverage": {
             "availability": round(sum(o["available"] is not None for o in offers) / n, 3),
             "description": round(sum(bool(o["description"]) for o in offers) / n, 3),
@@ -167,9 +176,146 @@ def parse_yml(data: bytes) -> dict[str, Any]:
             "pickup_rules": round(sum(bool(o["pickup"]) for o in offers) / n, 3),
             "discount": round(sum(bool(o["oldprice"]) for o in offers) / n, 3),
         },
-        "shop_delivery": shop_delivery, "shop_pickup": shop_pickup,
     }
-    return {"name": _txt(shop, "name") or _txt(shop, "company"), "offers": offers, "stats": stats}
+
+
+# ---------------------------------------------------------------- CSV / TSV (Excel, 1С, CMS exports)
+# Header → field. Russian and English names that shops really use; compared in lower case without spaces and punctuation.
+_CSV_FIELDS: dict[str, tuple[str, ...]] = {
+    "offer_id": ("id", "offer_id", "артикул", "sku", "код", "код товара", "идентификатор"),
+    "name": ("name", "title", "название", "наименование", "товар"),
+    "price": ("price", "цена", "стоимость", "цена розничная"),
+    "oldprice": ("oldprice", "старая цена", "прежняя цена", "цена до скидки", "цена без скидки"),
+    "description": ("description", "описание"),
+    "vendor": ("vendor", "brand", "бренд", "производитель", "марка"),
+    "category": ("category", "категория", "раздел", "группа"),
+    "url": ("url", "link", "ссылка", "адрес"),
+    "available": ("available", "наличие", "в наличии", "в остатке", "stock", "остаток", "количество"),
+    "delivery_cost": ("deliverycost", "стоимость доставки", "цена доставки"),
+    "delivery_days": ("deliverydays", "срок доставки", "дни доставки"),
+    "pickup": ("pickup", "самовывоз"),
+    "delivery": ("delivery", "доставка"),
+}
+_NO = {"0", "false", "no", "нет", "н", "ложь", "-", "отсутствует", "нет в наличии", "под заказ"}
+_YES = {"1", "true", "yes", "да", "д", "истина", "+", "есть", "в наличии"}
+
+
+def _key(h: str) -> str:
+    return re.sub(r"[\s_\-.,:;()/]+", "", h.lower().replace("ё", "е"))
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("utf-8-sig", "cp1251"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    raise ValidationFailed("Не удалось прочитать файл: нужна кодировка UTF-8 или Windows-1251")
+
+
+def parse_csv(data: bytes) -> dict[str, Any]:
+    text = _decode(data)
+    sample = text[:4096]
+    delim = max((";", "\t", ","), key=lambda d: sample.count(d))
+    rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if len(rows) < 2:
+        raise ValidationFailed("В файле нет строк с товарами: нужна строка заголовков и хотя бы один товар")
+    head = rows[0]
+    col: dict[str, int] = {}
+    param_cols: list[tuple[str, int]] = []
+    for i, h in enumerate(head):
+        k = _key(h)
+        pm = re.match(r"^(?:param|параметр|характеристика)\s*[:=]\s*(.+)$", h.strip(), re.I)
+        if pm:
+            param_cols.append((pm.group(1).strip()[:80], i))
+            continue
+        for field, aliases in _CSV_FIELDS.items():
+            if field not in col and k in {_key(a) for a in aliases}:
+                col[field] = i
+                break
+    missing = [f for f in ("name", "price") if f not in col]
+    if missing:
+        raise ValidationFailed("Не нашли колонки: " + ", ".join({"name": "название (name)", "price": "цена (price)"}[m] for m in missing)
+                               + ". Первая строка должна быть заголовками, например: id;name;price;vendor;category;available")
+    offers: list[dict[str, Any]] = []
+    rejected: dict[str, int] = {}
+
+    def reject(reason: str) -> None:
+        rejected[reason] = rejected.get(reason, 0) + 1
+
+    def cell(r: list[str], f: str) -> str:
+        i = col.get(f)
+        return r[i].strip() if i is not None and i < len(r) else ""
+    for n, r in enumerate(rows[1:], start=1):
+        if len(offers) >= MAX_OFFERS:
+            reject("превышен лимит офферов")
+            continue
+        name, price_raw = cell(r, "name"), cell(r, "price")
+        if not name:
+            reject("нет названия")
+            continue
+        if not price_raw:
+            reject("нет цены")
+            continue
+        try:
+            price = Decimal(re.sub(r"[^\d,.\-]", "", price_raw).replace(",", "."))
+        except InvalidOperation:
+            reject("некорректная цена")
+            continue
+        if price <= 0:
+            reject("цена ≤ 0")
+            continue
+        oldprice: str | None = None
+        old_raw = cell(r, "oldprice")
+        if old_raw:
+            try:
+                old = Decimal(re.sub(r"[^\d,.\-]", "", old_raw).replace(",", "."))
+                if old > price:
+                    oldprice = f"{old.quantize(Decimal('0.01'))}"
+            except InvalidOperation:
+                pass
+        av_raw = cell(r, "available").lower()
+        available: int | None = None
+        if av_raw in _YES:
+            available = 1
+        elif av_raw in _NO:
+            available = 0
+        elif av_raw:
+            try:  # a stock count
+                available = 1 if Decimal(av_raw.replace(",", ".")) > 0 else 0
+            except InvalidOperation:
+                available = None
+        params = {k: r[i].strip() for k, i in param_cols if i < len(r) and r[i].strip()}
+        pickup_flag, delivery_flag = cell(r, "pickup").lower(), cell(r, "delivery").lower()
+        delivery: Any = None
+        cost_raw = cell(r, "delivery_cost")
+        if delivery_flag in _NO:
+            delivery = False
+        elif cost_raw:
+            try:
+                delivery = [{"cost": f"{Decimal(re.sub(r'[^\d,.]', '', cost_raw).replace(',', '.')).quantize(Decimal('0.01'))}",
+                             "days": cell(r, "delivery_days") or None, "order_before": None}]
+            except InvalidOperation:
+                delivery = None
+        pickup: Any = False if pickup_flag in _NO else None
+        offers.append({
+            "offer_id": (cell(r, "offer_id") or f"row{n}")[:80], "name": name[:300], "description": cell(r, "description")[:2000],
+            "price": f"{price.quantize(Decimal('0.01'))}", "oldprice": oldprice, "currency": "RUB",
+            "url": cell(r, "url") or None, "available": available, "vendor": cell(r, "vendor") or None,
+            "category": cell(r, "category") or None, "params": params, "delivery": delivery, "pickup": pickup})
+    ids = [o["offer_id"] for o in offers]
+    if len(set(ids)) != len(ids):
+        raise ValidationFailed("В колонке id (артикул) есть повторы: у каждого товара должен быть свой идентификатор")
+    stats = _stats(offers, len(rows) - 1, rejected) | {"shop_delivery": None, "shop_pickup": None, "format": "csv",
+                                                       "columns": {k: head[i] for k, i in col.items()}}
+    return {"name": None, "offers": offers, "stats": stats}
+
+
+def parse_feed(data: bytes) -> dict[str, Any]:
+    """YML (XML) or CSV/TSV, detected by the first non-blank character."""
+    head = data.lstrip(b"\xef\xbb\xbf \t\r\n")[:1]
+    return parse_yml(data) if head == b"<" else parse_csv(data)
 
 
 def import_offers(shop_id: str, offers: list[dict[str, Any]], stats: dict[str, Any] | None = None) -> int:

@@ -26,12 +26,13 @@ def _render(pid: str) -> str:
                        for v, t in SIM_OUTCOMES)
         body = f'<form method="post">{body}</form>'
     else:
-        body = (f'<p class="done">Платёж уже в статусе <b>{escape(r["status"])}</b>. '
-                'Вернитесь в чат и напишите «оплатил».</p>')
+        back = ('<a href="/shop">Вернуться в кабинет магазина</a>' if pid.startswith("bill-")
+                else "Вернитесь в чат и напишите «оплатил».")
+        body = f'<p class="done">Платёж уже в статусе <b>{escape(r["status"])}</b>. {back}</p>'
     amount = f"{float(r['amount']):,.2f}".replace(",", " ")
     # the description comes from the shop's feed (product names): untrusted text, always escaped
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>СИМУЛЯТОР оплаты</title><link rel="stylesheet" href="/static/sim.css">
+<script src="/static/i18n.js?v=10"></script><title>СИМУЛЯТОР оплаты</title><link rel="stylesheet" href="/static/sim.css">
 <body><div class="banner">СИМУЛЯТОР — это не ЮKassa и не настоящая оплата. Режим для демо без MCP-токена.</div>
 <main><p class="k">Платёж</p><h1>{amount} {escape(r["currency"])}</h1>
 <p class="desc">{escape(r["description"])}</p>{body}</main></body></html>"""

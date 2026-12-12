@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="/static/i18n.js?v=12"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>Прилавок — видео</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/ds.css">
+<link rel="stylesheet" href="/static/ds.css?v=lang2">
 <style>
 .vd{max-width:1120px;padding-bottom:40px}
 .film{margin:22px 0 38px}
@@ -29,7 +30,22 @@
 </div></header>
 <main class="wrap vd">
   <h1>Прилавок в видео</h1>
-  <p class="muted">Оба ролика сняты на работающем сервере. Магазины и цены демо-каталога условные, оплата проходит в тестовом магазине ЮKassa: настоящие деньги не списываются.</p>
+  <p class="muted">Все ролики сняты на работающем сервере. Магазины и цены демо-каталога условные, оплата проходит в тестовом магазине ЮKassa: настоящие деньги не списываются.</p>
+
+  <section class="film" id="func">
+    <div class="meta"><h2>Как работает сервис — 60 секунд</h2><span class="badge b-ok">функционал</span></div>
+    <p class="muted small">Запись одной реальной сессии без монтажа действий: запрос своими словами, поиск по каталогам магазинов, выдача, заказ с суммой от сервера, оплата на тестовой странице ЮKassa, статус и чек 54-ФЗ, журнал вызовов MCP ЮKassa. Ожидания ускорены — множитель указан в кадре.</p>
+    <video controls preload="metadata" playsinline poster="/media/func_poster.jpg" data-src="/media/prilavok_func_60s.mp4"></video>
+    <div class="chap" data-for="func">
+      <button type="button" data-t="3.2"><b>0:03</b>запрос</button>
+      <button type="button" data-t="7.9"><b>0:08</b>поиск</button>
+      <button type="button" data-t="12.3"><b>0:12</b>выдача</button>
+      <button type="button" data-t="22.8"><b>0:23</b>заказ</button>
+      <button type="button" data-t="31.4"><b>0:31</b>оплата ЮKassa</button>
+      <button type="button" data-t="41.1"><b>0:41</b>статус и чек</button>
+      <button type="button" data-t="48.9"><b>0:49</b>журнал MCP</button>
+    </div>
+  </section>
 
   <section class="film" id="algo">
     <div class="meta"><h2>Как это работает — 60 секунд</h2><span class="badge b-ok">алгоритм</span></div>

@@ -269,10 +269,121 @@ def handle_update(upd: dict[str, Any]) -> None:
         if "callback_query" in upd:
             _on_callback(upd["callback_query"])
         elif "message" in upd and upd["message"].get("chat", {}).get("type") == "private":
-            _on_message(upd["message"])
+            (_support_message if support_mode() else _on_message)(upd["message"])
     except Exception as ex:  # noqa: BLE001 — one bad update must not break the bot
         audit.log(kind="telegram", source="bot", status="error", tool="update", args={},
                   result={"error": f"{type(ex).__name__}: {str(ex)[:200]}"}, duration_ms=0)
+
+
+# ---------------------------------------------------------------- support mode
+SUPPORT_ACK_EVERY_S = 10 * 60
+SUPPORT_WELCOME = (
+    "💬 <b>Помогите нам сделать «Прилавок» лучше!</b>\n"
+    "Будем рады любой обратной связи о работе сервиса.\n\n"
+    "<b>Что можно прислать:</b>\n"
+    "🪲 Скриншот и описание ошибки в работе.\n"
+    "💡 Идеи и предложения по улучшению.\n"
+    "🛒 Пожелания по покупкам и оформлению заказов.\n"
+    "✨ Любые другие мысли о том, как сделать сервис удобнее.\n\n"
+    "Пишите свободно, нам важен каждый отзыв!\n"
+    "<i>Команда «Прилавок 2.0»</i>")
+
+
+def support_mode() -> bool:
+    return get_settings().telegram_mode.strip().lower() == "support"
+
+
+def support_chats() -> list[int]:
+    return [int(x) for x in re.findall(r"-?\d+", get_settings().telegram_support_chats)]
+
+
+def _support_remember(admin_chat: int, admin_msg: int | None, user_chat: int) -> None:
+    if admin_msg:
+        with connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO tg_support(admin_chat,admin_msg,user_chat,created_at) VALUES (?,?,?,?)",
+                         (admin_chat, admin_msg, user_chat, now()))
+
+
+def _support_user_of(admin_chat: int, admin_msg: int) -> int | None:
+    with connect() as conn:
+        r = conn.execute("SELECT user_chat FROM tg_support WHERE admin_chat=? AND admin_msg=?", (admin_chat, admin_msg)).fetchone()
+    return int(r["user_chat"]) if r else None
+
+
+def _support_message(m: dict[str, Any]) -> None:
+    """Support-only bot: anything a person writes goes to the support chats; a reply there goes back to that person."""
+    chat = int(m["chat"]["id"])
+    text = (m.get("text") or "").strip()
+    if chat in support_chats():
+        return _support_answer(chat, m)
+    if text.startswith("/start"):
+        code = text[6:].strip()
+        if code:  # a link from the site still ties the chat to the buyer: order notifications keep working
+            _link(chat, code)
+        send(chat, SUPPORT_WELCOME)
+        return None
+    if text.startswith("/"):
+        send(chat, "Просто напишите свой вопрос — мы его получим и ответим здесь.")
+        return None
+    frm = m.get("from") or {}
+    who = " ".join(x for x in (frm.get("first_name"), frm.get("last_name")) if x) or "без имени"
+    uname = f"@{frm['username']}" if frm.get("username") else "нет username"
+    head = f"<b>Новое обращение</b>\nОт: {e(who)} ({e(uname)}), id <code>{chat}</code>\nЧтобы ответить, сделайте reply на это сообщение."
+    delivered = 0
+    for admin in support_chats():
+        h = send(admin, head)
+        _support_remember(admin, (h.get("result") or {}).get("message_id"), chat)
+        c = call("copyMessage", chat_id=admin, from_chat_id=chat, message_id=m["message_id"])
+        _support_remember(admin, (c.get("result") or {}).get("message_id"), chat)
+        delivered += bool(c.get("ok"))
+    audit.log(kind="telegram", source="support", status="ok" if delivered else "error", tool="support_in",
+              args={"from": chat}, result={"delivered": delivered}, duration_ms=0)
+    if not delivered:
+        send(chat, "Не получилось передать сообщение, попробуйте ещё раз чуть позже.")
+        return None
+    if not _support_acked_recently(chat):
+        send(chat, "Спасибо! Сообщение передано команде, ответим здесь.")
+        _support_ack(chat)
+    return None
+
+
+def _support_ack(chat: int) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO tg_support(admin_chat,admin_msg,user_chat,created_at) VALUES (0,?,?,?) "
+                     "ON CONFLICT(admin_chat,admin_msg) DO UPDATE SET created_at=excluded.created_at", (chat, chat, time.time()))
+
+
+def _support_acked_recently(chat: int) -> bool:
+    with connect() as conn:
+        r = conn.execute("SELECT created_at FROM tg_support WHERE admin_chat=0 AND admin_msg=?", (chat,)).fetchone()
+    return bool(r) and time.time() - float(r["created_at"]) < SUPPORT_ACK_EVERY_S
+
+
+def _support_answer(admin: int, m: dict[str, Any]) -> None:
+    reply = m.get("reply_to_message") or {}
+    target = _support_user_of(admin, int(reply["message_id"])) if reply.get("message_id") else None
+    if not target:
+        if (m.get("text") or "").startswith("/start"):
+            send(admin, "Вы в списке поддержки: сюда приходят обращения пользователей бота. "
+                 "Чтобы ответить, сделайте reply на обращение.")
+        else:
+            send(admin, "Чтобы ответить пользователю, сделайте reply на его обращение.")
+        return None
+    if m.get("text"):
+        r = send(target, "<b>Ответ поддержки:</b>\n" + e(m["text"]))
+    else:
+        send(target, "<b>Ответ поддержки:</b>")
+        r = call("copyMessage", chat_id=target, from_chat_id=admin, message_id=m["message_id"])
+    ok = bool(r.get("ok"))
+    send(admin, "Отправлено." if ok else "Не доставлено: пользователь мог заблокировать бота.")
+    for other in support_chats():  # the other support person sees that it is answered
+        if other != admin and ok:
+            frm = m.get("from") or {}
+            send(other, f"{e(frm.get('first_name') or 'Коллега')} ответил(а) пользователю id <code>{target}</code>:\n"
+                 + e(m.get("text") or "[вложение]"))
+    audit.log(kind="telegram", source="support", status="ok" if ok else "error", tool="support_out",
+              args={"to": target}, result={}, duration_ms=0)
+    return None
 
 
 def _tool(u: dict[str, Any], name: str, **args: Any) -> dict[str, Any]:
@@ -318,16 +429,18 @@ def _on_message(m: dict[str, Any]) -> None:
     return None
 
 
-def _start(chat: int, code: str) -> None:
-    linked = False
-    if code:
-        with connect() as conn:
-            r = conn.execute("SELECT * FROM tg_link_codes WHERE code=? AND expires_at>? AND used_at IS NULL", (code, now())).fetchone()
-            if r:
-                conn.execute("UPDATE tg_link_codes SET used_at=? WHERE code=?", (now(), code))
+def _link(chat: int, code: str) -> bool:
+    with connect() as conn:
+        r = conn.execute("SELECT * FROM tg_link_codes WHERE code=? AND expires_at>? AND used_at IS NULL", (code, now())).fetchone()
         if r:
-            _bind(chat, r["buyer_id"], r["session_id"])
-            linked = True
+            conn.execute("UPDATE tg_link_codes SET used_at=? WHERE code=?", (now(), code))
+    if r:
+        _bind(chat, r["buyer_id"], r["session_id"])
+    return bool(r)
+
+
+def _start(chat: int, code: str) -> None:
+    linked = _link(chat, code) if code else False
     ensure_user(chat)
     call("setChatMenuButton", chat_id=chat, menu_button={"type": "web_app", "text": "Прилавок", "web_app": {"url": site("/?from=tg")}})
     head = ("<b>Готово — Telegram подключён к вашему Прилавку.</b>\nСюда придут: оплата, возвраты и сработавшие поручения «купи, когда подешевеет»."
@@ -546,6 +659,12 @@ def setup() -> dict[str, Any]:
     """Register the webhook, commands and the menu button (idempotent)."""
     hook = call("setWebhook", url=site("/tg/webhook"), secret_token=secret(), allowed_updates=["message", "callback_query"],
                 drop_pending_updates=True)
+    if support_mode():
+        call("setMyCommands", commands=[{"command": "start", "description": "Написать в поддержку"}])
+        call("setChatMenuButton", menu_button={"type": "commands"})
+        call("setMyDescription", description="Обратная связь «Прилавка»: ошибки со скриншотами, идеи, пожелания по покупкам. Пишите свободно, мы ответим в этом чате.")
+        call("setMyShortDescription", short_description="Поддержка Прилавка: вопросы и обращения.")
+        return {"webhook": hook.get("ok"), "url": site("/tg/webhook"), "mode": "support", "support_chats": len(support_chats())}
     call("setMyCommands", commands=[{"command": "orders", "description": "Мои заказы"},
                                     {"command": "watches", "description": "Поручения «купи, когда подешевеет»"},
                                     {"command": "settings", "description": "Режим ответов и уведомления"},

@@ -170,3 +170,23 @@ def test_agent_searches_what_goes_with_an_owned_tool(monkeypatch: pytest.MonkeyP
     assert out["result"]["understood_as"]["product_types"] == ["бур по бетону"]
     names = [o["name"] for g in out["result"]["shops"] for o in g["offers"]]
     assert names and not any(n.startswith("Перфоратор") for n in names)
+
+
+def test_english_site_asks_for_english_reply_and_russian_queries(monkeypatch: pytest.MonkeyPatch, env: dict[str, Any]) -> None:
+    """The English version (static/i18n.js sends lang=en): the model is told to answer in English and to search in Russian;
+    the Russian-only bundle shortcut is skipped. Russian stays the default."""
+    monkeypatch.setattr(ba, "provider", lambda: "local")
+    seen: list[str] = []
+
+    def fake_loop(messages: list[Any], buyer: str, events: list[dict[str, Any]], system: str = "") -> None:
+        seen.append(system)
+        ba._run_tool("find_offers", {"query": "перфоратор"}, buyer, events)
+        events.append({"type": "assistant", "text": "The best option is Perforator Alfa.", "ts": 0})
+        messages.append({"role": "assistant", "content": events[-1]["text"]})
+    monkeypatch.setattr(ba, "_loop_local", fake_loop)
+    sid = ba.new_session("bench:t")["session_id"]
+    evs = ba.chat(sid, "a trimmer, a hose and a speaker for the garden", lang="en")
+    assert ba.EN_NOTE in seen[-1] and "английском" in seen[-1]
+    assert [e["name"] for e in evs if e["type"] == "tool"] == ["find_offers"]  # not the plan_basket shortcut
+    ba.chat(sid, "перфоратор")
+    assert ba.EN_NOTE not in seen[-1]

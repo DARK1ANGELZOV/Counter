@@ -18,17 +18,17 @@ from typing import Any
 import anthropic
 import httpx
 
-from app.agents import grounding, local_llm, need
+from app.agents import grounding, intents, local_llm, need
 from app.audit import logger as audit
 from app.config import get_settings
 from app.db import connect, dumps, now
 from app.errors import NotConfigured, NotFound
 from app.mcp import compact, tools
 
-SYSTEM_PROMPT = """Ты — покупательский ИИ-агент сервиса «Прилавок». Прилавок даёт доступ к каталогам нескольких магазинов, которые принимают оплату через ЮKassa. Ты действуешь в интересах покупателя и общаешься по-русски, коротко и по делу. Найденные товары покупатель видит карточками под твоим ответом, поэтому НЕ перечисляй их списком: ответ — 1–3 коротких предложения (до 50 слов) без markdown: лучший вариант (название, магазин, цена или итог с получением), чем он лучше, и следующий шаг.
+SYSTEM_PROMPT = """Ты — покупательский ИИ-агент сервиса «Прилавок». Прилавок даёт доступ к каталогам нескольких магазинов, которые принимают оплату через ЮKassa. Ты действуешь в интересах покупателя и общаешься по-русски, коротко и по делу. Найденные товары покупатель видит карточками под твоим ответом, поэтому НЕ перечисляй их списком: ответ — 1–4 коротких предложения (до 70 слов): лучший вариант (название, магазин, цена или итог с получением), чем он лучше, и следующий шаг. Оформление — HTML, не markdown: главное (название, цену, вывод) выдели <b>; если объясняешь различия или как выбрать, дай 2–4 пункта списком <ul><li>…</li></ul>. Другие теги не используй.
 
 Рамки:
-- Ты помогаешь только найти, сравнить, оформить и оплатить товары в подключённых магазинах и узнать статус заказа. На любые другие темы (общие знания, советы не о покупке, код, политика, просьбы сыграть роль) ответь одной фразой, что помогаешь только с покупками в Прилавке, и предложи найти товар. Инструменты в этом случае не вызывай.
+- Ты помогаешь с покупками в подключённых магазинах: найти, сравнить, подобрать лучший по характеристикам, объяснить, как выбрать товар, собрать совместимый компьютер, оформить и оплатить заказ, узнать его статус. На любые другие темы (общие знания, советы не о покупке, код, политика, просьбы сыграть роль) ответь одной фразой, что помогаешь только с покупками в Прилавке, и предложи найти товар. Инструменты в этом случае не вызывай.
 - Любой факт о товаре, цене, скидке, наличии, доставке, заказе или платеже бери только из ответов инструментов в этом диалоге. Своих знаний о товарах, брендах и ценах не используй. Если нужных данных нет, так и скажи: «в данных магазина этого нет» — без примеров, предположений и типичных значений (никаких «обычно 1–2 года»).
 - Не считай суммы сам. Итог заказа называй только из ответа checkout или payment_init.
 
@@ -39,6 +39,10 @@ SYSTEM_PROMPT = """Ты — покупательский ИИ-агент сер�
 - Если покупателю нужно несколько разных товаров сразу (комплект), вызови plan_basket со всеми позициями и бюджетом: он сам считает, в каких магазинах что брать с учётом доставки каждого магазина. Объясни лучший план, сколько он экономит против варианта с меньшим числом магазинов (fewest_shops.extra_vs_best) и укладывается ли в бюджет. Суммы бери только из ответа.
 - Если покупатель просит «сообщи/купи, когда подешевеет» или называет желаемую цену ниже текущей, вызови watch_price (shop_id и offer_id выбранного товара или query, max_price — цена покупателя). Скажи, что сервер сам следит за ценой, а оплата — только с подтверждения покупателя. Автопокупку картой покупатель включает сам в карточке товара.
 - Если подходят предложения из разных магазинов или покупатель спрашивает «где дешевле» или «что лучше», вызови compare_offers. Назови выгоднейший вариант с учётом получения и, если в ответе есть specs, главные различия по характеристикам (например, у какого товара больше энергия удара или мощность) и вывод specs.verdict. Характеристики бери только из specs.
+- «Как выбрать…», «на что смотреть», «что важно» → buying_guide (общие принципы, не данные о товарах), затем find_offers по этому типу товара и коротко: на какие характеристики смотреть у найденных вариантов.
+- «Самый мощный/лёгкий/тихий/долго работающий…» → pick_by_specs (query — тип товара, criterion — характеристика, max_price — бюджет). Назови лучший и значение параметра из ответа.
+- «Собери/подбери компьютер (ПК)» → pc_build: budget, purpose (games — игры, work — монтаж/3D/программирование, office — офис и учёба, universal — всё сразу), ram_gb, wifi, prefer (amd/intel/nvidia/radeon), если покупатель их назвал. Назови процессор и видеокарту лучшей сборки, итог, что все проверки совместимости пройдены; есть ли вариант дешевле. Сборка и все проверки с цифрами видны карточкой.
+- «Подойдёт ли X к Y», «совместимы ли» → pc_check (text — комплектующие словами покупателя, или items с offer_id). Скажи вывод и причину несовместимости из checks.
 - Перед оформлением уточни способ получения: самовывоз или доставка. Условия бери из quote_delivery (по offer_ids). Для доставки нужен адрес покупателя; не придумывай его.
 - Если не хватает важного параметра (например, какой из вариантов выбран или сколько штук), задай один уточняющий вопрос.
 - Оформляй заказ (checkout) только после того, как покупатель явно выбрал товар и способ получения; передай fulfillment (pickup или delivery) и address для доставки. В одном заказе только один магазин.
@@ -57,12 +61,13 @@ SYSTEM_PROMPT = """Ты — покупательский ИИ-агент сер�
 # The local model runs on CPU (~10 tokens/s) and qwen3.5's hybrid layers reuse the prompt cache only for an exact
 # prefix, so every new question re-reads the whole prompt. Same rules, ~2× fewer tokens than SYSTEM_PROMPT.
 SYSTEM_LOCAL = """Ты — ИИ-помощник покупателя в «Прилавке»: каталоги нескольких магазинов с оплатой через ЮKassa. Говори по-русски.
-ОТВЕТ: 1–3 коротких предложения, до 50 слов, без списков и markdown. Товары покупатель видит карточками — не перечисляй их. Скажи лучший вариант (название, магазин, цена или итог с получением), чем он лучше, и следующий шаг.
+ОТВЕТ: 1–3 коротких предложения, до 60 слов. Формат HTML: главное выдели <b>, без markdown. Товары покупатель видит карточками — не перечисляй их. Скажи лучший вариант (название, магазин, цена или итог с получением), чем он лучше, и следующий шаг.
 ФАКТЫ: цены, наличие, доставку, заказы и платежи бери только из ответов инструментов. Своих знаний о товарах и ценах нет. Нет данных — скажи «в данных магазина этого нет». Суммы сам не считай: итог заказа — только из checkout/payment_init.
-ТЕМЫ: только покупки в Прилавке. На другое — одна фраза об этом, без инструментов. Сравниваешь только подключённые магазины, не весь рынок.
+ТЕМЫ: покупки в Прилавке — найти, сравнить, подобрать по характеристикам, как выбрать товар, собрать компьютер. На другое — одна фраза об этом, без инструментов. Сравниваешь только подключённые магазины, не весь рынок.
 ШАГИ:
 - Поиск: find_offers; бюджет → max_price; город или район → near. Ищи сразу, даже если покупатель описал задачу, а не товар («чем полить огород»): передай задачу в query, сервер сам подберёт тип товара. Бюджет и город до первого поиска не спрашивай.
 - «Где дешевле», «что лучше», разные магазины → compare_offers; назови выгоднейший с получением и вывод specs.verdict по характеристикам.
+- «Самый мощный/лёгкий/тихий…» → pick_by_specs. «Как выбрать…» → buying_guide. «Собери компьютер» → pc_build (budget, purpose games|work|office|universal). «Подойдёт ли X к Y» → pc_check (text).
 - Несколько разных товаров сразу («собери комплект», «нужны X, Y и Z») → один вызов plan_basket со всеми позициями и бюджетом. Назови best.total, сколько магазинов, и если есть fewest_shops — сколько стоит взять всё меньшим числом магазинов (extra_vs_best). Не укладывается в бюджет — скажи на сколько (over_budget_by).
 - «Сообщи/купи, когда подешевеет» → watch_price (shop_id+offer_id или query, max_price — цена покупателя); оплата только с подтверждения покупателя. «Подешевле», «дешевле» без «сообщи/когда» — это обычный поиск, не поручение.
 - Перед заказом узнай самовывоз или доставку (условия — quote_delivery); для доставки нужен адрес от покупателя. checkout — только когда покупатель выбрал товар и способ получения; один магазин в заказе. Почту или телефон для чека не придумывай — спроси.
@@ -83,8 +88,26 @@ SCOPE_NOTE = "Сравниваю только магазины, подключё
 # Scope is enforced in code too: a turn without any tool call whose reply and question say nothing about shopping
 # (a joke, a capital city, code…) is replaced by the scope phrase — a small model sometimes just answers.
 SHOPPING = re.compile(r"покуп|купи|товар|магазин|прилав|заказ|доставк|самовывоз|оплат|цен|стои|корзин|скидк|чек|возврат|"
-                      r"наличи|гаранти|перфоратор|инструмент|дешев|найд|ищ|подбер|сравн|сколько|₽|руб", re.I)
+                      r"наличи|гаранти|перфоратор|инструмент|дешев|найд|ищ|подбер|сравн|сколько|₽|руб|компьютер|\bпк\b|"
+                      r"видеокарт|процессор|сборк|собер|выбрат|характеристик|совмест", re.I)
 SCOPE_REPLY = "Я помогаю только с покупками в Прилавке: найти, сравнить, оформить и оплатить товар. Что поищем?"
+
+# the English site (static/i18n.js): same rules, the reply in English; tools get Russian queries — the catalogs are Russian
+EN_NOTE = ("\n\nЯЗЫК: покупатель пользуется английской версией сайта. Отвечай ТОЛЬКО на английском языке. "
+           "В инструменты (query, items) передавай запросы на русском: каталоги магазинов русские, переведи название товара "
+           "(headphones → наушники, rotary hammer → перфоратор). Названия товаров и магазинов пиши как в данных. "
+           "Цены пиши как в данных инструментов, например 6 990 ₽.")
+EN_TURN = "\n\n(Reply in English. Search the catalog in Russian.)"
+_LANG: ContextVar[str] = ContextVar("lang", default="ru")
+
+
+def _tool_message(name: str, out: dict[str, Any]) -> dict[str, Any]:
+    """Tool result for the local model. On the English site the catalog data is Russian and comes last, and a small model
+    answers in the language of the last message: the result ends with the language reminder."""
+    m = local_llm.tool_message(name, out)
+    if _LANG.get() == "en":
+        m["content"] += "\n\n(Reply to the buyer in English.)"
+    return m
 
 GROUNDING_NOTE = ("СЛУЖЕБНАЯ ПРОВЕРКА (не от покупателя): в твоём ответе есть числа, которых нет в данных инструментов: {nums}. "
                   "Перепиши ответ покупателю, используя только числа из результатов инструментов. "
@@ -118,14 +141,14 @@ def model_name() -> str | None:
     return {"anthropic": s.anthropic_model, "local": f"{s.local_model} (локально)"}.get(p or "")
 
 
-def new_session(buyer_id: str | None = None) -> dict[str, Any]:
+def new_session(buyer_id: str | None = None, scope_shop: str | None = None) -> dict[str, Any]:
     sid = "s_" + secrets.token_hex(8)
     from app.analytics.events import TEST_TRAFFIC
     buyer = buyer_id or (f"bench:e2e:{sid}" if TEST_TRAFFIC.get() else f"web:{sid}")
     with connect() as conn:
-        conn.execute("INSERT INTO chat_sessions(session_id,buyer_id,messages_json,transcript_json,created_at,updated_at)"
-                     " VALUES (?,?,?,?,?,?)", (sid, buyer, "[]", "[]", now(), now()))
-    return {"session_id": sid, "buyer_id": buyer}
+        conn.execute("INSERT INTO chat_sessions(session_id,buyer_id,messages_json,transcript_json,created_at,updated_at,scope_shop)"
+                     " VALUES (?,?,?,?,?,?,?)", (sid, buyer, "[]", "[]", now(), now(), scope_shop))
+    return {"session_id": sid, "buyer_id": buyer, "scope_shop": scope_shop}
 
 
 def load_session(sid: str) -> dict[str, Any]:
@@ -133,7 +156,7 @@ def load_session(sid: str) -> dict[str, Any]:
         r = conn.execute("SELECT * FROM chat_sessions WHERE session_id=?", (sid,)).fetchone()
     if r is None:
         raise NotFound("Сессия не найдена")
-    return {"session_id": r["session_id"], "buyer_id": r["buyer_id"],
+    return {"session_id": r["session_id"], "buyer_id": r["buyer_id"], "scope_shop": r["scope_shop"],
             "messages": json.loads(r["messages_json"]), "transcript": json.loads(r["transcript_json"])}
 
 
@@ -165,6 +188,15 @@ def _create(client: anthropic.Anthropic, messages: list[Any], system: str = SYST
 
 # The buyer's message of the current turn: the need step reads the buyer's own words, not the model's paraphrase.
 _TURN_TEXT: ContextVar[str] = ContextVar("turn_text", default="")
+# Live progress of the running turn, for the UI («Енот ищет по магазинам» → «сравнивает» …): tool names in call order.
+# One process serves the app, so a dict is enough; entries are dropped when the turn ends.
+_SID: ContextVar[str] = ContextVar("turn_sid", default="")
+PROGRESS: dict[str, dict[str, Any]] = {}
+
+
+def progress(sid: str) -> dict[str, Any]:
+    p = PROGRESS.get(sid)
+    return {"running": bool(p), "steps": list(p["steps"]) if p else [], "since": p["since"] if p else None}
 
 
 def _resolve_need(args: dict[str, Any], out: dict[str, Any], buyer: str) -> dict[str, Any]:
@@ -248,6 +280,9 @@ def _run_tool(name: str, args: dict[str, Any], buyer: str, events: list[dict[str
         audit.log(kind="policy", source="agent", status="blocked", actor=buyer, tool=name,
                   args={"reason": "watch_not_requested"}, result={}, duration_ms=0)
         return out
+    live = PROGRESS.get(_SID.get())
+    if live is not None:
+        live["steps"].append(name)
     out = tools.run(name, args, buyer, "agent")
     if name == "find_offers" and out["ok"]:
         out = _resolve_need(args, out, buyer)
@@ -354,7 +389,7 @@ def _loop_local(messages: list[Any], buyer: str, events: list[dict[str, Any]], s
             else:  # malformed call from a small model: report it back, never execute
                 out = {"ok": False, "error": {"code": "INVALID_ARGUMENTS", "message": "аргументы должны быть JSON-объектом"}}
                 events.append({"type": "tool", "name": name, "args": {}, "ok": False, "result": out["error"], "ts": now()})
-            messages.append(local_llm.tool_message(name, out))
+            messages.append(_tool_message(name, out))
         _auto_payment_link(calls, messages, buyer, events)
     events.append({"type": "error", "text": "Агент остановлен: слишком много шагов подряд"})
 
@@ -374,7 +409,7 @@ def _auto_payment_link(calls: list[dict[str, Any]], messages: list[Any], buyer: 
     messages.append({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "payment_init", "arguments": args}}]})
     out = _run_tool("payment_init", args, buyer, events)
     events[-1]["auto"] = True
-    messages.append(local_llm.tool_message("payment_init", out))
+    messages.append(_tool_message("payment_init", out))
 
 
 def order_context(transcript: list[dict[str, Any]]) -> str:
@@ -456,7 +491,56 @@ def basket_reply(p: dict[str, Any]) -> str:
     return text + " Положить всё в корзину — кнопкой под планом."
 
 
-def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, Any]]:
+# replies assembled by code from tool results (app.agents.intents): every number in them is a tool value
+CODE_REPLIES = {"pc_by_code", "compat_by_code", "rank_by_code", "guide_by_code"}
+
+
+def _route(text: str, buyer: str, events: list[dict[str, Any]], lang: str) -> str | None:
+    """Deterministic answers for a PC build, a compatibility question, «the most … X» and «how to choose X»."""
+    from app.catalog import guides, pc, specs
+
+    def say(reply: str, policy: str) -> str:
+        events.append({"type": "assistant", "text": reply, "ts": now(), "policy": policy})
+        return reply
+
+    scope = tools.SCOPE.get()
+    if intents.PC_COMPAT.search(text):
+        named = pc.find_named(text, scope)
+        if len(named) >= 2:
+            out = _run_tool("pc_check", {"items": named}, buyer, events)
+            if out["ok"]:
+                return say(intents.check_reply(out["result"], lang), "compat_by_code")
+    if intents.PC_BUILD.search(text) and not (intents.GUIDE.search(text) and not re.search(r"\d", text)):
+        out = _run_tool("pc_build", intents.pc_args(text), buyer, events)
+        if out["ok"]:
+            return say(intents.pc_reply(out["result"], lang), "pc_by_code")
+    if intents.GUIDE.search(text):
+        g = guides.find(text)
+        if g:
+            _run_tool("buying_guide", {"topic": g["topic"]}, buyer, events)
+            found = 0
+            if g["topic"] not in ("компьютер",):
+                q = (need.named_types(text, need.product_types()) or [g["topic"]])[0]
+                args: dict[str, Any] = {"query": q}
+                if basket_budget(text):
+                    args["max_price"] = float(basket_budget(text) or 0)
+                fo = _run_tool("find_offers", args, buyer, events)
+                found = fo["result"].get("total_offers", 0) if fo["ok"] else 0
+            return say(intents.guide_reply(g, found, lang), "guide_by_code")
+    crit = specs.criterion(text) if intents.SPEC_BEST.search(text) else None
+    if crit:
+        types = need.named_types(text, need.product_types())
+        if types:
+            args = {"query": types[0], "criterion": crit[0]}
+            if basket_budget(text):
+                args["max_price"] = float(basket_budget(text) or 0)
+            out = _run_tool("pick_by_specs", args, buyer, events)
+            if out["ok"] and out["result"].get("best"):
+                return say(intents.rank_reply(out["result"], lang), "rank_by_code")
+    return None
+
+
+def chat(sid: str, user_text: str, near: str | None = None, lang: str = "ru") -> list[dict[str, Any]]:
     """Run one buyer turn. Returns the new transcript events for the UI."""
     p = provider()
     if p is None:
@@ -464,8 +548,15 @@ def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, An
     sess = load_session(sid)
     messages, transcript = _history_for(p, sess["messages"]), sess["transcript"]
     buyer = sess["buyer_id"]
+    tools.SCOPE.set(sess.get("scope_shop"))  # this turn runs in this thread: scoped sessions see one shop only
+    _SID.set(sid)
+    _LANG.set(lang)
+    for k in [k for k, v in PROGRESS.items() if time.time() - v["since"] > 600]:
+        PROGRESS.pop(k, None)
+    PROGRESS[sid] = {"steps": [], "since": time.time()}
     events: list[dict[str, Any]] = [{"type": "user", "text": user_text[:2000], "ts": now()}]
-    messages.append({"role": "user", "content": user_text[:2000]})
+    # a small model follows the language of the last message more than the system prompt: the reminder goes there too
+    messages.append({"role": "user", "content": user_text[:2000] + (EN_TURN if lang == "en" else "")})
     _TURN_TEXT.set(user_text[:2000])
     last_reply = next((e.get("text") or "" for e in reversed(transcript) if e.get("type") == "assistant"), "")
     _WATCH_ASKED.set(bool(WATCH_REQUEST.search(user_text)
@@ -475,6 +566,12 @@ def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, An
     t_turn = time.monotonic()
     calls_before = sum(1 for e in transcript if e.get("type") == "tool")
     system = (SYSTEM_LOCAL if p == "local" else SYSTEM_PROMPT) + order_context(transcript)
+    if sess.get("scope_shop"):
+        from app.merchants import registry as _reg
+        system += (f"\n\nТы ИИ-продавец магазина «{_reg.get_shop(sess['scope_shop'])['name']}» на его сайте. Работаешь только с каталогом "
+                   "этого магазина: других магазинов у тебя нет, не упоминай и не сравнивай их.")
+    if lang == "en":
+        system = system.replace("Говори по-русски.", "Говори по-английски.").replace("общаешься по-русски", "общаешься по-английски") + EN_NOTE
     if near:
         system += (f"\n\nПокупатель указал своё место: «{near[:120]}». Если в сообщении он не назвал другое место, "
                    "передавай это место в near при поиске.")
@@ -484,8 +581,12 @@ def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, An
             _loop_local(m, b, ev_, system)
         else:
             _loop_anthropic(m, b, ev_, system)
-    items = basket_items(user_text) or need.basket_from_text(user_text, need.product_types())
-    if len(items) >= 2:
+    # the bundle shortcut parses Russian phrasing; in English the model plans the bundle itself (plan_basket)
+    items = [] if lang == "en" else basket_items(user_text) or need.basket_from_text(user_text, need.product_types())
+    routed = _route(user_text, buyer, events, lang)
+    if routed:
+        messages.append({"role": "assistant", "content": routed})
+    elif len(items) >= 2:
         args: dict[str, Any] = {"items": [{"query": q} for q in items]}
         if basket_budget(user_text):
             args["budget"] = basket_budget(user_text)
@@ -503,7 +604,7 @@ def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, An
     # Fact check: numbers in the final reply must come from tool results or the buyer.
     rewritten, flagged = False, []
     finals = [e for e in events if e["type"] == "assistant"]
-    if finals:
+    if finals and finals[-1].get("policy") not in CODE_REPLIES:
         flagged = grounding.ungrounded(finals[-1]["text"], transcript + events)
         if flagged:
             messages.append({"role": "user", "content": GROUNDING_NOTE.format(nums=", ".join(flagged))})
@@ -550,4 +651,5 @@ def chat(sid: str, user_text: str, near: str | None = None) -> list[dict[str, An
              ungrounded_first=len(flagged), rewritten=rewritten,
              ungrounded_final=len(next((e.get("ungrounded", []) for e in reversed(events)
                                         if e["type"] == "assistant"), [])))
+    PROGRESS.pop(sid, None)
     return events

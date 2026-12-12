@@ -24,18 +24,24 @@ function openSheet(id) { $("#scrim").classList.add("on"); $(id).classList.add("o
 function closeSheets() { $("#scrim")?.classList.remove("on"); $$(".sheet").forEach((s) => { s.classList.remove("on"); s.setAttribute("aria-hidden", "true"); }); }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheets(); });
 
-/* Shared footer: honest positioning — built for ЮKassa merchants, not an official ЮKassa product. */
+/* Shared footer: honest positioning — built for ЮKassa merchants, not an official ЮKassa product.
+   Хакатон ЮKassa: команда Double Sigma — в числе победителей (формулировка согласована с командой). Поддержка — наш Telegram-бот. */
+const SUPPORT_URL = "https://t.me/counterru_bot";
 function renderEco() {
   const el = document.querySelector("footer[data-eco]"); if (!el) return;
+  const links = [["/", "Покупки"], ["/extension", "Расширение для браузера"], ["/merchant", "Магазинам"], ["/lab", "Для экспертов"], ["/experiment", "Эксперимент"]];
+  const here = location.pathname.replace(/\/+$/, "") || "/";
   el.className = "eco";
-  el.innerHTML = `<div class="eco-in"><div>
-      <span class="eco-k"><i>П</i>Экосистема магазинов на ЮKassa</span>
+  el.innerHTML = `<div class="eco-in">
+      <div class="eco-brand"><a class="eco-logo" href="/"><i>П</i>Прилавок</a><span class="eco-sep" aria-hidden="true"></span>
+        <span class="eco-award">${ic("trophy", "eco-cup")}Победители <b>хакатона ЮKassa</b></span></div>
       <h2>Агентная коммерция <span>для магазинов на ЮKassa</span></h2>
       <p>ИИ-помощники находят товары в каталогах магазинов, а оплата идёт через ЮKassa самого магазина по MCP. Сумму фиксирует магазин, ИИ не может её изменить.</p></div>
-    <div class="eco-tags"><span>MCP ЮKassa</span><span>Платёжный мандат</span><span>Оплата у магазина</span><span>Без кода для магазина</span></div></div>
-    <div class="eco-b"><span>Проект хакатона ЮKassa «Агентизация платежей с MCP» · трек «Интегратор» · декабрь 2026</span><span class="sp"></span>
-      <a href="/">Покупки</a><a href="/extension">Расширение для браузера</a><a href="/merchant">Магазинам</a><a href="/lab">Для команды</a><a href="/experiment">Эксперимент</a><a href="/verify">Протокол проверки</a>
-      <span style="flex-basis:100%">Независимый проект, не официальный продукт ЮKassa. ЮKassa — сервис НКО «ЮМани».</span></div>`;
+    <div class="eco-b">
+      <div class="eco-row"><span class="eco-note">Проект хакатона ЮKassa «Агентизация платежей с MCP» · трек «Интегратор» · декабрь 2026</span>
+        <nav class="eco-nav" aria-label="Разделы">${links.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ""}>${t}</a>`).join("")}</nav></div>
+      <div class="eco-row"><span class="eco-copy">© Прилавок, 2026 · Независимый проект, не официальный продукт ЮKassa. ЮKassa — сервис НКО «ЮМани».</span>
+        <a class="eco-help" href="${SUPPORT_URL}" target="_blank" rel="noopener">${ic("plane")}Поддержка</a></div></div>`;
 }
 document.addEventListener("DOMContentLoaded", renderEco);
 
@@ -66,6 +72,18 @@ const ICONS = {
   x: ['', '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'],
   minus: ['', '<path d="M6 12h12"/>'],
   refund: ['<circle cx="13.5" cy="13.5" r="6.5"/>', '<path d="M4 9.5h9.5a5.5 5.5 0 0 1 0 11H9M7.2 6.3 4 9.5l3.2 3.2"/>'],
+  trophy: ['<path d="M7 4h10v5a5 5 0 0 1-10 0z"/>', '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8.5 20.5h7l-.8-3h-5.4z"/>'],
+  plane: ['<path d="M20.5 4 3.5 10.8l6 2.2 2.2 6z"/>', '<path d="M20.5 4 3.5 10.8l6 2.2 2.2 6zM9.5 13 20.5 4"/>'],
+  headphones: ['<rect x="3.5" y="13" width="4.5" height="7" rx="1.8"/><rect x="16" y="13" width="4.5" height="7" rx="1.8"/>', '<path d="M3.5 17v-4a8.5 8.5 0 0 1 17 0v4"/><rect x="3.5" y="13" width="4.5" height="7" rx="1.8"/><rect x="16" y="13" width="4.5" height="7" rx="1.8"/>'],
+  drill: ['<path d="M5 6h10.5a2 2 0 0 1 2 2v1.5a2 2 0 0 1-2 2H5z"/>', '<path d="M5 6h10.5a2 2 0 0 1 2 2v1.5a2 2 0 0 1-2 2H5zM17.5 7.5h2M19.5 8.75h2M8 11.5l1.5 6.5h4l-1-6.5M8.5 20.5h6"/>'],
+  leaf: ['<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"/>', '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15zM4 20l9-9"/>'],
+  sneaker: ['<path d="M3 17.5h18v-1.2c0-1.4-1-2.5-2.4-2.8l-4.6-1L10.5 8H8.2l-.7 1.6L5 9 3 14z"/>', '<path d="M3 17.5h18v-1.2c0-1.4-1-2.5-2.4-2.8l-4.6-1L10.5 8H8.2l-.7 1.6L5 9 3 14zM3 15h18M10 11l1.4-1M11.7 12.2l1.4-1"/>'],
+  chip: ['<rect x="7" y="7" width="10" height="10" rx="1.8"/>', '<rect x="7" y="7" width="10" height="10" rx="1.8"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/><rect x="10" y="10" width="4" height="4" rx=".6"/>'],
+  info: ['<circle cx="12" cy="12" r="8.5"/>', '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>'],
+  wallet: ['<path d="M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/>', '<path d="M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18V7a2 2 0 0 1 2-2h10v2.5"/><path d="M15.5 13.5h1.5"/>'],
+  bank: ['<path d="M4 9.5h16L12 4.5z"/>', '<path d="M4 9.5h16L12 4.5zM6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"/>'],
+  qr: ['<rect x="4" y="4" width="6.5" height="6.5" rx="1"/>', '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><path d="M13.5 13.5h3v3M20 13.5v.01M13.5 20h.01M17 20h3v-3"/>'],
+  login: ['<circle cx="12" cy="8.5" r="3.8"/>', '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>'],
   mic: ['<rect x="9" y="3" width="6" height="11" rx="3"/>', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
 };
 function ic(name, cls = "") {

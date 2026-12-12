@@ -51,6 +51,7 @@ LIMITS: dict[str, RateLimiter] = {
         RateLimiter("client_event", 240),    # analytics beacons
         RateLimiter("experiment", 30),
         RateLimiter("tg_link", 20),
+        RateLimiter("auth", 20),             # VK ID / Yandex ID sign-in starts
     )
 }
 

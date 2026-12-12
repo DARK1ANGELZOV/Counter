@@ -176,3 +176,40 @@ def test_timeout_with_lagging_list_never_refunds_twice(paid: dict[str, Any]) -> 
         refunds.approve(r["id"], "operator")          # a second approval would refund twice
     gw.refunds_list_lag = 0
     assert refunds.reconcile(r["id"])["status"] == "succeeded" and len(gw.refund_calls) == 1
+
+
+# ---------------------------------------------------------------- evidence journal
+def test_journal_of_a_paid_and_refunded_order(paid: dict[str, Any]) -> None:
+    from app.orders import journal
+    oid = paid["order"]["order_id"]
+    j = journal.build(oid, BUYER)
+    events = [t["event"] for t in j["timeline"]]
+    assert events[0] == "checkout" and "payment_created" in events and "status:paid" in events
+    assert j["total"] == "13230.00" and j["all_checks_ok"] is True
+    assert all(c["ok"] for c in j["checks"]) and len(j["checks"]) == 4
+    r = refunds.request(oid, BUYER, None, "Не подошёл")
+    refunds.approve(r["id"], "operator")
+    j2 = journal.build(oid, BUYER)
+    assert any(t["event"] == "refund" and "succeeded" in t["text"] for t in j2["timeline"]) and j2["all_checks_ok"] is True
+    assert "buyer@example.com" not in json.dumps(j2, ensure_ascii=False)       # no personal data in the journal
+
+
+def test_journal_shows_a_failed_check_instead_of_hiding_it(paid: dict[str, Any]) -> None:
+    from app.orders import journal
+    oid = paid["order"]["order_id"]
+    with db.connect() as conn:
+        conn.execute("UPDATE payment_attempts SET amount='1.00' WHERE order_id=?", (oid,))   # a tampered record
+    j = journal.build(oid, BUYER)
+    assert j["all_checks_ok"] is False
+    assert j["checks"][0]["ok"] is False and "1.00" in j["checks"][0]["detail"]
+
+
+def test_journal_is_private_to_buyer_and_shop(paid: dict[str, Any]) -> None:
+    from app.errors import NotFound
+    from app.orders import journal
+    oid = paid["order"]["order_id"]
+    with pytest.raises(NotFound):
+        journal.build(oid, "web:someone-else")
+    with pytest.raises(NotFound):
+        journal.build(oid, None, "shop-b")                                      # another shop's cabinet
+    assert journal.build(oid, None, "shop-a")["order_id"] == oid

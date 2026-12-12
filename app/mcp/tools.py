@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -18,12 +19,25 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.analytics import events as ev
 from app.audit import logger as audit
 from app.catalog import search as catalog
-from app.errors import NotFound, PrilavokError
+from app.errors import NotFound, PolicyBlocked, PrilavokError
 from app.merchants import registry
 from app.orders import checkout as orders
 from app.payments import recovery, service
 
 _log = logging.getLogger("prilavok.tools")
+
+# A scoped session (the shop's own widget on its site) works with ONE shop: searches are limited to it and any tool
+# that names another shop is refused here, in code — not by the prompt.
+SCOPE: ContextVar[str | None] = ContextVar("prilavok_shop_scope", default=None)
+_SCOPED_NAME = {"watch_price", "watch_price_auto"}
+
+
+def _scope_violation(name: str, args: dict[str, Any], scope: str) -> str | None:
+    named = {args.get("shop_id")} | {i.get("shop_id") for i in (args.get("items") or []) if isinstance(i, dict)}
+    named.discard(None)
+    if any(s != scope for s in named):
+        return "Этот помощник работает только с каталогом одного магазина"
+    return None
 
 
 class _Args(BaseModel):
@@ -116,7 +130,7 @@ class NoArgs(_Args):
 
 
 def _find_offers(a: FindOffersArgs, buyer: str) -> dict[str, Any]:
-    hits = catalog.search(a.query, max_price=a.max_price, min_price=a.min_price,
+    hits = catalog.search(a.query, shop_id=SCOPE.get(), max_price=a.max_price, min_price=a.min_price,
                           in_stock_only=a.in_stock_only, limit=30)
     groups: dict[str, dict[str, Any]] = {}
     for i, h in enumerate(hits):
@@ -240,13 +254,14 @@ def _explain(a: OrderArgs, buyer: str) -> dict[str, Any]:
 
 def _list_shops(a: NoArgs, buyer: str) -> dict[str, Any]:
     return {"shops": [{"shop_id": s["shop_id"], "name": s["name"], "offers": s["offers"],
-                       "payment_mode": s["payment_mode"]} for s in registry.list_shops() if s["status"] == "active"]}
+                       "payment_mode": s["payment_mode"]} for s in registry.list_shops() if s["status"] == "active" and SCOPE.get() in (None, s["shop_id"])]}
 
 
 class PayArgs(_Args):
     order_id: str
     cart_hash: str = Field(min_length=8, max_length=64)
     method: Literal["link", "invoice", "saved"] = "link"
+    payment_method: Literal["bank_card", "yoo_money", "sberbank", "tinkoff_bank", "sbp"] | None = None
     save_card: bool = False
     saved_id: int | None = None
 
@@ -260,7 +275,8 @@ class ForgetArgs(_Args):
 
 
 def _pay(a: PayArgs, buyer: str) -> dict[str, Any]:
-    return service.payment_init(a.order_id, a.cart_hash, buyer, method=a.method, save_card=a.save_card, saved_id=a.saved_id)
+    return service.payment_init(a.order_id, a.cart_hash, buyer, method=a.method, save_card=a.save_card, saved_id=a.saved_id,
+                                payment_method=a.payment_method)
 
 
 def _saved(a: SavedArgs, buyer: str) -> dict[str, Any]:
@@ -286,7 +302,63 @@ class PlanBasketArgs(_Args):
 
 def _plan_basket(a: PlanBasketArgs, buyer: str) -> dict[str, Any]:
     from app.catalog import basket
-    return basket.plan([i.model_dump() for i in a.items], a.budget, a.fulfillment)
+    return basket.plan([i.model_dump() for i in a.items], a.budget, a.fulfillment, shop_id=SCOPE.get())
+
+
+class PcBuildArgs(_Args):
+    budget: Decimal | None = Field(default=None, gt=0, description="Бюджет на всю сборку, ₽")
+    purpose: Literal["games", "work", "office", "universal"] = Field(
+        default="games", description="Задача: games — игры, work — монтаж/3D/программирование, office — офис и учёба, universal — всё")
+    ram_gb: int | None = Field(default=None, ge=8, le=256, description="Минимум оперативной памяти, ГБ")
+    ssd_gb: int | None = Field(default=None, ge=128, le=8192, description="Минимум объёма SSD, ГБ")
+    wifi: bool = Field(default=False, description="Нужен встроенный Wi-Fi")
+    prefer: Literal["amd", "intel", "nvidia", "radeon"] | None = Field(default=None, description="Пожелание по бренду")
+
+
+def _pc_build(a: PcBuildArgs, buyer: str) -> dict[str, Any]:
+    from app.catalog import pc
+    return pc.build(float(a.budget) if a.budget else None, a.purpose, a.ram_gb, a.ssd_gb, a.wifi, a.prefer, shop_id=SCOPE.get())
+
+
+class PcCheckArgs(_Args):
+    items: list[CompareItem] = Field(default_factory=list, max_length=10, description="Комплектующие из каталога: shop_id и offer_id")
+    text: str | None = Field(default=None, max_length=300,
+                             description="Комплектующие своими словами, если offer_id неизвестны: «Ryzen 5 7600 и плата B550»")
+
+
+def _pc_check(a: PcCheckArgs, buyer: str) -> dict[str, Any]:
+    from app.catalog import pc
+    items = [i.model_dump() for i in a.items] or (pc.find_named(a.text, SCOPE.get()) if a.text else [])
+    if not items:
+        return {"found": False, "note": "Названных комплектующих нет в каталогах подключённых магазинов."}
+    return pc.check_items(items) | {"found": True}
+
+
+class PickSpecsArgs(_Args):
+    query: str = Field(min_length=2, max_length=200, description="Какой товар: «перфоратор», «наушники»")
+    criterion: str = Field(min_length=2, max_length=60, description="Характеристика: «мощность», «вес», «время работы», «шум»…")
+    max_price: float | None = Field(default=None, gt=0, description="Бюджет за единицу, ₽")
+
+
+def _pick_specs(a: PickSpecsArgs, buyer: str) -> dict[str, Any]:
+    from app.catalog import specs
+    crit = specs.criterion(a.criterion)
+    key, d = crit if crit else (a.criterion.lower(), specs.direction(a.criterion) or 1)
+    hits = catalog.search(a.query, shop_id=SCOPE.get(), max_price=a.max_price, in_stock_only=True, limit=30)
+    return specs.rank(hits, key, d) | {"query": a.query, "max_price": a.max_price, "searched": len(hits)}
+
+
+class GuideArgs(_Args):
+    topic: str = Field(min_length=2, max_length=120, description="Что выбирает покупатель: «перфоратор», «видеокарта», «компьютер»")
+
+
+def _guide(a: GuideArgs, buyer: str) -> dict[str, Any]:
+    from app.catalog import guides
+    g = guides.find(a.topic)
+    if not g:
+        return {"found": False, "topics": guides.topics(),
+                "note": "Справки по этой теме нет. Можно найти товары и сравнить их характеристики (compare_offers)."}
+    return {"found": True, **g}
 
 
 class WatchArgs(_Args):
@@ -378,6 +450,17 @@ TOOLS: dict[str, tuple[type[_Args], Callable[[Any, str], dict[str, Any]], str]] 
                     "минимальным. Перебирает все наборы магазинов; возвращает лучший план, план с наименьшим числом магазинов "
                     "и укладывается ли в бюджет. Только чтение, ничего не заказывает."),
     "cancel_watch": (WatchIdArgs, _watch_cancel, "Отменить поручение."),
+    "pc_build": (PcBuildArgs, _pc_build,
+                 "Собрать совместимый компьютер под бюджет и задачу из комплектующих подключённых магазинов: проверки "
+                 "совместимости (сокет, память, корпус, блок питания, охлаждение) с цифрами из фидов, лучшая сборка, "
+                 "вариант дешевле и сильнее."),
+    "pc_check": (PcCheckArgs, _pc_check,
+                 "Проверить совместимость комплектующих (процессор, плата, память, видеокарта, блок питания, корпус, кулер) "
+                 "по данным магазинов; что ещё нужно докупить."),
+    "pick_by_specs": (PickSpecsArgs, _pick_specs,
+                      "Лучший товар по одной характеристике («самый мощный», «самый лёгкий», «самый тихий») из данных магазинов."),
+    "buying_guide": (GuideArgs, _guide,
+                     "Справка «как выбрать»: какие характеристики важны и почему (общие принципы, не данные о товарах)."),
 }
 
 
@@ -388,8 +471,17 @@ def schema(name: str) -> dict[str, Any]:
     return s
 
 
-def run(name: str, arguments: dict[str, Any] | None, buyer_id: str, channel: str) -> dict[str, Any]:
+def run(name: str, arguments: dict[str, Any] | None, buyer_id: str, channel: str, scope_shop: str | None = None) -> dict[str, Any]:
     """Execute a tool with validation, typed errors and audit. Never raises."""
+    token = SCOPE.set(scope_shop) if scope_shop else None
+    try:
+        return _run(name, arguments, buyer_id, channel)
+    finally:
+        if token is not None:
+            SCOPE.reset(token)
+
+
+def _run(name: str, arguments: dict[str, Any] | None, buyer_id: str, channel: str) -> dict[str, Any]:
     t0 = time.monotonic()
     _CHANNEL[buyer_id] = ev.channel_of(channel, buyer_id)
     table = TOOLS | UI_TOOLS if channel in ("ui", "manual", "test") else TOOLS
@@ -397,7 +489,15 @@ def run(name: str, arguments: dict[str, Any] | None, buyer_id: str, channel: str
         out: dict[str, Any] = {"ok": False, "error": {"code": "UNKNOWN_TOOL", "message": f"Нет инструмента {name}"}}
     else:
         model, fn, _ = table[name]
+        scope = SCOPE.get()
         try:
+            if scope:
+                arguments = dict(arguments or {})
+                if name in _SCOPED_NAME and not arguments.get("shop_id"):
+                    arguments["shop_id"] = scope
+                bad = _scope_violation(name, arguments, scope)
+                if bad:
+                    raise PolicyBlocked(bad)
             args = model.model_validate(arguments or {})
             out = {"ok": True, "result": fn(args, buyer_id)}
         except ValidationError as e:

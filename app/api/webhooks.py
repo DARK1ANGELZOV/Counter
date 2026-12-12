@@ -31,7 +31,7 @@ async def yookassa_webhook(shop_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(400, "bad body")
     shop = await run_in_threadpool(registry.get_shop, shop_id)
     ip = client_ip(request)
-    if shop["payment_mode"] == "yookassa_mcp" and get_settings().webhook_ip_check and not yookassa_ip(ip):
+    if shop["payment_mode"] != "simulator" and get_settings().webhook_ip_check and not yookassa_ip(ip):
         await run_in_threadpool(lambda: audit.log(kind="webhook", source="real", status="forbidden_ip", shop_id=shop_id,
                                                   tool=str(body.get("event")), args={"ip": ip}))
         raise HTTPException(403, "notification source is not a YooKassa address")

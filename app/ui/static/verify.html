@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="/static/i18n.js?v=12"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>Прилавок — протокол проверки</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/ds.css">
+<link rel="stylesheet" href="/static/ds.css?v=lang2">
 <style>
 .vf{max-width:1120px;padding-bottom:30px}
 .sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:16px 0 24px}
@@ -38,10 +39,11 @@
 <main class="wrap vf">
   <h1>Протокол проверки продукта</h1>
   <p class="muted">Каждая строка — автоматическая проверка на работающем сервере: что проверяли, как, результат и доказательства (скриншоты, видео, цифры). Протокол формирует команда <code>make verify</code>; её можно перезапустить и получить новый протокол.</p>
+  <p class="muted small en-only">Отчёт о проверке записан в момент прогона на русском языке: в английской версии переведены разделы и названия проверок, а подробные доказательства показаны как есть.</p>
   <div id="app"><div class="skel" style="height:240px"></div></div>
 </main>
 <footer data-eco></footer>
-<script src="/static/common.js"></script>
+<script src="/static/common.js?v=pay2"></script>
 <script>
 const ICON = { pass: ic("check"), fail: ic("x"), skip: ic("minus") };
 async function load() {

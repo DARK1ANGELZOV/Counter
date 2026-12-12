@@ -29,7 +29,8 @@ def _fulfillment_cost(offer: dict[str, Any], mode: str) -> tuple[Decimal, str] |
     return min(opts) if opts else None
 
 
-def plan(items: list[dict[str, Any]], budget: Decimal | None = None, fulfillment: str = "any") -> dict[str, Any]:
+def plan(items: list[dict[str, Any]], budget: Decimal | None = None, fulfillment: str = "any",
+         shop_id: str | None = None) -> dict[str, Any]:
     if not 1 <= len(items) <= MAX_ITEMS:
         raise ValidationFailed(f"От 1 до {MAX_ITEMS} позиций в одном плане")
     # candidates: for every item, the most relevant in-stock offer of every shop
@@ -39,7 +40,7 @@ def plan(items: list[dict[str, Any]], budget: Decimal | None = None, fulfillment
         q = str(it.get("query") or "").strip()
         qty = int(it.get("quantity") or 1)
         best_per_shop: dict[str, dict[str, Any]] = {}
-        for h in catalog.search(q, in_stock_only=True, limit=30):
+        for h in catalog.search(q, shop_id=shop_id, in_stock_only=True, limit=30):
             if h["shop_id"] not in best_per_shop:
                 best_per_shop[h["shop_id"]] = h | {"quantity": qty, "query": q}
         if not best_per_shop:

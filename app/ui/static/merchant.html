@@ -2,11 +2,12 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="/static/i18n.js?v=12"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Прилавок для магазинов — подключение и диагностика</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/ds.css"><link rel="stylesheet" href="/static/merchant.css">
+<link rel="stylesheet" href="/static/ds.css?v=lang2"><link rel="stylesheet" href="/static/merchant.css">
 </head>
 <body>
 <header class="hdr"><div class="hdr-in">
@@ -21,7 +22,7 @@
     <div>
       <p class="eyebrow">Для магазинов на ЮKassa</p>
       <h1>Ваш каталог в ИИ-помощниках за несколько минут</h1>
-      <p class="lead">Дайте ссылку на YML-фид и MCP-токен ЮKassa. Прилавок проверит каталог и платёжное подключение, после чего покупатели смогут найти и оплатить ваши товары через ИИ-помощников. Писать код не нужно.</p>
+      <p class="lead">Дайте ссылку на фид каталога (YML или CSV) и MCP-токен ЮKassa. Прилавок проверит каталог и платёжное подключение, после чего покупатели смогут найти и оплатить ваши товары через ИИ-помощников. Писать код не нужно.</p>
     </div>
     <ul class="facts">
       <li><b>Деньги идут напрямую вам</b><span>платёж создаётся вашим MCP-подключением ЮKassa</span></li>
@@ -38,14 +39,15 @@
         <div class="field"><label for="f_name">Название магазина</label><input class="input" id="f_name" maxlength="80" placeholder="Например, ИнструментПро"></div>
         <div class="field"><label for="f_pickup">Адрес самовывоза <span class="muted">(если есть)</span></label><input class="input" id="f_pickup" maxlength="200" placeholder="Город, улица, дом"></div>
       </div>
-      <div class="field"><label for="f_feed">Ссылка на YML-фид (формат Яндекс Маркета)</label><input class="input" id="f_feed" inputmode="url" placeholder="https://ваш-магазин.ru/yml.xml">
-        <p class="hint">Тот же фид, что вы отдаёте Маркету. Цены, наличие, доставка и самовывоз берутся из него. <span id="demoFeeds"></span></p></div>
+      <div class="field"><label for="f_feed">Ссылка на фид: YML (формат Яндекс Маркета) или CSV</label><input class="input" id="f_feed" inputmode="url" placeholder="https://ваш-магазин.ru/yml.xml">
+        <p class="hint">YML — тот же фид, что вы отдаёте Маркету. CSV — выгрузка из Excel или 1С с заголовками в первой строке: id, название, цена, бренд, категория, наличие (есть и русские названия колонок). Цены, наличие, доставка и самовывоз берутся из него. <span id="demoFeeds"></span></p></div>
       <div class="row"><span class="sp"></span><button class="btn btn-p" data-next="2">Дальше: оплата</button></div>
     </div>
 
     <div class="pane" data-pane="2" hidden>
       <div class="modes">
         <label class="opt"><input type="radio" name="mode" value="yookassa_mcp" checked><span><b>ЮKassa MCP</b><br><span class="muted small">Боевой или тестовый магазин. Нужен MCP-токен из личного кабинета ЮKassa.</span></span></label>
+        <label class="opt"><input type="radio" name="mode" value="yookassa_api"><span><b>API ЮKassa</b><br><span class="muted small">shopId и секретный ключ. Покупатель выбирает способ прямо в Прилавке: карта, ЮMoney, SberPay, T-Pay, СБП.</span></span></label>
         <label class="opt" id="simOpt"><input type="radio" name="mode" value="simulator"><span><b>Симулятор оплаты</b> <span class="badge b-sim">демо</span><br><span class="muted small">Без денег и без ЮKassa, только чтобы посмотреть сценарий.</span></span></label>
       </div>
       <div id="mcpFields">
@@ -58,6 +60,13 @@
           </div>
           <div class="field"><label for="f_api_secret">Секретный ключ API <span class="muted">(необязательно: только чтобы объяснять покупателю причину отказа)</span></label><input class="input" id="f_api_secret" type="password" autocomplete="off"></div>
         </details>
+      </div>
+      <div id="apiFields" hidden>
+        <div class="g2">
+          <div class="field"><label for="f_k_id">shopId</label><input class="input" id="f_k_id" inputmode="numeric" autocomplete="off" placeholder="Например, 123456"></div>
+          <div class="field"><label for="f_k_secret">Секретный ключ</label><input class="input" id="f_k_secret" type="password" autocomplete="off" placeholder="test_… или live_…"></div>
+        </div>
+        <p class="hint">Оба значения: личный кабинет ЮKassa → Интеграция → Ключи API. Ключ шифруется на сервере. Проверим его запросом GET /me и возьмём оттуда способы оплаты, если ЮKassa их отдаёт. Адрес для HTTP-уведомлений ЮKassa покажем сразу после подключения: он свой у каждого магазина.</p>
       </div>
       <div class="card pad" style="margin:6px 0 14px;background:var(--surface-2);border:0">
         <label class="opt" style="border:0;padding:0;background:none"><input type="checkbox" id="f_receipts"><span><b>Отправлять чеки (54-ФЗ) через ЮKassa</b><br>
@@ -98,5 +107,5 @@
   <button class="btn btn-p btn-block" id="tokSave">Сохранить для этой вкладки</button><p class="muted small" id="tokState"></p></div></section>
 
 <footer data-eco></footer>
-<script src="/static/common.js"></script><script src="/static/merchant.js"></script>
+<script src="/static/common.js?v=pay2"></script><script src="/static/merchant.js?v=3"></script>
 </body></html>

@@ -1,8 +1,11 @@
-# Every push and pull request: the same checks the deploy script runs on the server before switching code.
+# Every push and pull request: the same checks the deploy runs on the server before switching code.
+# A push to main runs them through deploy.yml (workflow_call), which then deploys.
 name: ci
 on:
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -26,4 +29,4 @@ jobs:
         env:
           PRILAVOK_ENV_FILE: ""
       - name: shell scripts parse
-        run: bash -n scripts/deploy.sh scripts/remote_deploy.sh deploy/install.sh
+        run: bash -n scripts/deploy.sh scripts/remote_deploy.sh deploy/install.sh deploy/cd/prilavok-cd deploy/cd/prilavok-cd-ssh deploy/cd/install-cd.sh

@@ -6,7 +6,22 @@ const DEFAULTS = { enabled: false, bridge: true, apiBase: "https://counter.techg
 const RECENT_MAX = 20;
 const CACHE_MS = 30 * 60 * 1000;
 
-const getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
+// The server address and the test mode can be changed only in a development install (unpacked / temporary add-on).
+// A store install always talks to Prilavok: a changed address could otherwise receive the list of viewed products.
+const DEV_ORIGINS = ["http://127.0.0.1:18990", "http://localhost:18990"];
+let devInstall = null;
+async function isDev() {
+  if (devInstall === null) { try { devInstall = (await chrome.management.getSelf()).installType === "development"; } catch (e) { devInstall = false; } }
+  return devInstall;
+}
+const getSettings = async () => {
+  const s = { ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings };
+  const dev = await isDev();
+  if (s.apiBase !== DEFAULTS.apiBase && !(dev && DEV_ORIGINS.includes(s.apiBase))) s.apiBase = DEFAULTS.apiBase;
+  if (!dev) s.testMode = false;
+  s.dev = dev;
+  return s;
+};
 const setSettings = async (patch) => { const s = { ...(await getSettings()), ...patch }; await chrome.storage.local.set({ settings: s }); return s; };
 const getRecent = async () => (await chrome.storage.local.get("recent")).recent || [];
 
@@ -64,17 +79,26 @@ async function openVoice() {
 }
 chrome.commands?.onCommand.addListener((cmd) => { if (cmd === "ask-enot") openVoice(); });
 
+const ownPage = (sender) => sender.id === chrome.runtime.id && (sender.url || "").startsWith(chrome.runtime.getURL(""));
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === "check") return reply(await check(msg.product, msg.domain, msg.url, sender.tab?.id));
     if (msg.type === "settings") return reply(await getSettings());
     if (msg.type === "voice") { await openVoice(); return reply(true); }
-    if (msg.type === "set-settings") return reply(await setSettings(msg.patch || {}));
+    if (msg.type === "set-settings") {
+      if (!ownPage(sender)) return reply(null);  // only the extension's own pages may change settings, never a content script
+      return reply(await setSettings(msg.patch || {}));
+    }
     if (msg.type === "recent") return reply(await getRecent());
-    if (msg.type === "clear-recent") { await chrome.storage.local.set({ recent: [] }); await chrome.storage.session.clear(); return reply(true); }
+    if (msg.type === "clear-recent") {
+      if (!ownPage(sender)) return reply(null);
+      await chrome.storage.local.set({ recent: [] }); await chrome.storage.session.clear(); return reply(true); }
     if (msg.type === "exclude") {
       const s = await getSettings();
-      return reply(await setSettings({ excluded: [...new Set([...s.excluded, msg.domain])] }));
+      // the site to exclude is the one the request came from, not a name the page could pass
+      const domain = ownPage(sender) ? msg.domain : new URL(sender.url || sender.tab?.url || "about:blank").hostname;
+      if (!domain) return reply(null);
+      return reply(await setSettings({ excluded: [...new Set([...s.excluded, domain])] }));
     }
     reply(null);
   })();

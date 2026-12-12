@@ -7,6 +7,7 @@ const S = {
   ful: JSON.parse(localStorage.getItem("prilavok_ful") || "{}"), quotes: {},
   order: null, poll: null, exp: JSON.parse(localStorage.getItem("prilavok_exp") || "null"),
 };
+const SCOPE = window.PRILAVOK_SCOPE || null, EMBED = !!window.PRILAVOK_EMBED;  // the shop's widget: one shop only (see embed.js)
 const EXAMPLES = ["Перфоратор для бетона до 10 000 ₽ с самовывозом", "Собери для дачи: триммер, шланг и колонку до 15 000 ₽",
   "Беспроводные наушники с шумоподавлением", "Где дешевле перфоратор Вихрь П-800?"];
 const offerKey = (o) => o.shop_id + "|" + o.offer_id;
@@ -29,6 +30,45 @@ async function tgSession() {
   wa.ready(); wa.expand(); document.body.classList.add("in-tg");
   try { return (await api("/api/tg/webapp", { method: "POST", body: JSON.stringify({ init_data: wa.initData }) })).session_id; } catch (e) { return null; }
 }
+/* sign-in with VK ID / Yandex ID returns here as /#login=<session>&via=vk&linked=new|existing (a fragment never
+   reaches a server log); the session id stays the buyer's bearer secret, as everywhere else */
+const LOGIN = (() => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.has("login") && !h.has("login_error")) return null;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (h.get("login")) localStorage.setItem("prilavok_sid", h.get("login"));
+  return { via: h.get("via"), linked: h.get("linked"), error: h.get("login_error") };
+})();
+const LOGIN_TITLE = { vk: "VK ID", yandex: "Яндекс ID" };
+async function renderAccount() {
+  const box = $("#loginBox"); if (!box) return;
+  let me; try { me = await api(`/api/auth/${S.sid}/me`); } catch (e) { box.hidden = true; return; }
+  const acc = me.accounts[0];
+  if (acc) {
+    const id = $("#acctId");
+    id.querySelector("b").textContent = acc.name || "Вы вошли";
+    id.querySelector("span:not(.ava)").textContent = `Вход через ${acc.title}. Заказы, карты и поручения откроются на любом устройстве после такого же входа.`;
+    if (acc.avatar) id.querySelector(".ava").innerHTML = `<img src="${esc(acc.avatar)}" alt="" width="42" height="42" referrerpolicy="no-referrer">`;
+    box.innerHTML = `<button type="button" class="btn btn-g btn-sm" data-unlink="${esc(acc.provider)}">Отвязать ${esc(acc.title)}</button>`;
+    box.hidden = false; return;
+  }
+  if (!me.providers.length) { box.hidden = true; return; }
+  box.innerHTML = `<p class="muted small">Войдите, чтобы заказы и поручения не потерялись при смене браузера или телефона. Прилавок получит только имя и аватар.</p>
+    <div class="login-btns">${me.providers.map((p) => `<button type="button" class="btn btn-s login-${p.id}" data-login="${p.id}">${ic("login")}Войти через ${esc(p.title)}</button>`).join("")}</div>`;
+  box.hidden = false;
+}
+document.addEventListener("click", async (e) => {
+  const lg = e.target.closest("[data-login]"), ul = e.target.closest("[data-unlink]");
+  if (lg) {
+    lg.disabled = true;
+    try { const r = await api(`/api/auth/${lg.dataset.login}/start`, { method: "POST", body: JSON.stringify({ session_id: S.sid }) }); track("login_started", { via: lg.dataset.login }); location.href = r.url; }
+    catch (err) { lg.disabled = false; toast(err.message, "err"); }
+  }
+  if (ul) {
+    try { await api(`/api/auth/${S.sid}/unlink/${ul.dataset.unlink}`, { method: "POST" }); toast("Аккаунт отвязан", "ok"); location.reload(); }
+    catch (err) { toast(err.message, "err"); }
+  }
+});
 async function boot() {
   const tgSid = await tgSession();
   if (tgSid) { S.sid = tgSid; localStorage.setItem("prilavok_sid", tgSid); }
@@ -36,13 +76,18 @@ async function boot() {
   S.sid = S.sid || localStorage.getItem("prilavok_sid");
   let fresh = false;
   // only a session the server does not know is dropped; a network hiccup must not lose the buyer's history
-  if (S.sid) { try { if ((await fetch(`/api/chat/${S.sid}`)).status === 404) S.sid = null; } catch (e) { /* offline: keep it */ } }
-  if (!S.sid) { S.sid = (await api("/api/chat/session", { method: "POST" })).session_id; fresh = true; }
+  if (S.sid) { try { const r0 = await fetch(`/api/chat/${S.sid}`); if (r0.status === 404) S.sid = null; else if (SCOPE && (await r0.json()).scope_shop !== SCOPE) S.sid = null; } catch (e) { /* offline: keep it */ } }
+  if (!S.sid) { S.sid = (await api("/api/chat/session", { method: "POST", body: SCOPE ? JSON.stringify({ shop_scope: SCOPE, demo: !!window.PRILAVOK_DEMO }) : undefined })).session_id; fresh = true; }
   localStorage.setItem("prilavok_sid", S.sid);
+  if (LOGIN) setTimeout(() => {
+    if (LOGIN.error) toast(LOGIN.error === "cancelled" ? "Вход отменён" : "Не удалось войти: " + LOGIN.error, "warn");
+    else toast(LOGIN.linked === "existing" ? `С возвращением! Вход через ${LOGIN_TITLE[LOGIN.via] || LOGIN.via}` : `Аккаунт ${LOGIN_TITLE[LOGIN.via] || LOGIN.via} привязан`, "ok");
+  }, 400);
   const st = await api("/api/state");
   S.aiAvailable = !!st.llm.available; S.llm = S.aiAvailable && localStorage.getItem("prilavok_mode") !== "fast";
-  S.provider = st.llm.provider; S.model = st.llm.model; S.shops = st.shops.filter((s) => s.status === "active");
-  const sim = S.shops.some((s) => s.payment_mode !== "yookassa_mcp");
+  S.provider = st.llm.provider; S.model = st.llm.model; S.shops = st.shops.filter((s) => s.status === "active" && (!SCOPE || s.shop_id === SCOPE));
+  if (SCOPE) { S.widget = await api("/api/widget/" + encodeURIComponent(SCOPE)); applyWidget(); }
+  const sim = S.shops.some((s) => s.payment_mode === "simulator");
   S.sim = sim;
   renderMode();
   $("#modeBadge").innerHTML += (sim ? ` <span class="badge b-sim" title="Демо-магазины принимают оплату в симуляторе, это не ЮKassa"><span class="lg">Демо-оплата</span><span class="xs">Демо</span></span>` : "");
@@ -54,6 +99,7 @@ async function boot() {
   window.initVoice?.(st.voice?.available);
   if (S.exp) showExp();
   track("session_started", { fresh, llm: S.llm, mode: S.llm ? "ai" : "direct", experiment: !!S.exp });
+  if (EMBED) track("widget_opened", { shop: SCOPE });
   await restoreTranscript();
   renderCart();
   const ids = JSON.parse(localStorage.getItem("prilavok_orders") || "[]");
@@ -62,8 +108,11 @@ async function boot() {
 }
 
 async function restoreTranscript() {
-  const t = (await api(`/api/chat/${S.sid}`)).transcript || [];
-  t.slice(-30).forEach((e) => renderEvent(e, true));
+  const t = ((await api(`/api/chat/${S.sid}`)).transcript || []).slice(-40);
+  let turn = [];
+  const flush = () => { if (turn.length) renderTurn(turn, true); turn = []; };
+  t.forEach((e) => { if (e.type === "user") { flush(); renderEvent(e, true); } else turn.push(e); });
+  flush();
   if (t.length) { $("#home").hidden = true; document.body.classList.add("chatting"); }
 }
 
@@ -75,7 +124,7 @@ function renderMode() {
   $("#modeSw").hidden = !S.aiAvailable;
   $$("#modeSw [data-m]").forEach((b) => { const on = (b.dataset.m === "ai") === S.llm; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
   $("#modeHint").textContent = S.llm ? (S.provider === "local" ? "понимает свободный текст, отвечает 10–40 с" : "понимает свободный текст") : "ответ за секунду, без ИИ";
-  $("#eyebrow").textContent = S.llm ? "ИИ-помощник для покупок" : "Покупки сразу в нескольких магазинах";
+  $("#eyebrow").textContent = S.widget ? "ИИ-продавец · " + S.widget.name : S.llm ? "ИИ-помощник для покупок" : "Покупки сразу в нескольких магазинах";
 }
 $("#modeSw").onclick = (e) => {
   const b = e.target.closest("[data-m]"); if (!b || S.busy) return;
@@ -86,31 +135,109 @@ $("#modeSw").onclick = (e) => {
 
 /* ---------------- dialog */
 function bubble(cls, html) { const d = document.createElement("div"); d.className = "m " + cls; d.innerHTML = html; $("#convo").appendChild(d); return d; }
-function who() { const w = document.createElement("div"); w.className = "who"; w.innerHTML = "<i></i>" + (S.llm ? "Помощник" : "Поиск по каталогам (без ИИ)"); $("#convo").appendChild(w); }
+function who() { const w = document.createElement("div"); w.className = "who"; w.innerHTML = `<i class="yk-ava"><img class="f3d" src="/static/mascot3d/face.webp" alt="" width="30" height="30"></i>` + (S.llm ? "Енот, ИИ-помощник" : "Поиск по каталогам (без ИИ)"); $("#convo").appendChild(w); }
+/* Rich answers. The assistant may answer in Markdown or in a small subset of HTML; both become clean HTML here.
+   The model's text is untrusted (it can echo a shop's description): everything goes through an allowlist —
+   only formatting tags survive, no attributes except a checked http(s) href, no scripts, styles or handlers. */
+const RICH_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "UL", "OL", "LI", "H3", "H4", "SMALL", "MARK", "CODE",
+  "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "A", "BLOCKQUOTE"]);
+function sanitizeRich(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const walk = (node) => {
+    for (const el of [...node.children]) {
+      if (!RICH_TAGS.has(el.tagName)) { if (["SCRIPT", "STYLE", "IFRAME", "OBJECT", "SVG", "MATH", "TEMPLATE"].includes(el.tagName)) el.remove(); else { walk(el); el.replaceWith(...el.childNodes); } continue; }
+      for (const a of [...el.attributes]) {
+        const okHref = el.tagName === "A" && a.name === "href" && /^https?:\/\//i.test(a.value);
+        if (!okHref) el.removeAttribute(a.name);
+      }
+      if (el.tagName === "A") {
+        if (!el.getAttribute("href")) { el.replaceWith(...el.childNodes); continue; }
+        el.target = "_blank"; el.rel = "noopener noreferrer";
+        if (/sim\/checkout|yoomoney|yookassa/.test(el.href) && el.textContent.trim() === el.href) el.textContent = "Перейти к оплате";
+      }
+      walk(el);
+    }
+  };
+  walk(doc.body.firstChild);
+  return doc.body.firstChild.innerHTML;
+}
+function mdToHtml(text) {
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,!?)]|$)/g, "$1<i>$2</i>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/(https?:\/\/[^\s<)]+)/g, (u) => `<a href="${u}">${/sim\/checkout|yoomoney|yookassa/.test(u) ? "Перейти к оплате" : u}</a>`);
+  const out = []; let list = null; let table = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } if (table) { out.push(renderTable(table)); table = null; } };
+  const renderTable = (rows) => { const body = rows.filter((r) => !/^\s*\|?\s*:?-{2,}/.test(r)).map((r) => r.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => inline(c.trim())));
+    return `<table><thead><tr>${body[0].map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${body.slice(1).map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`; };
+  for (const raw of String(text).split("\n")) {
+    const l = raw.trimEnd();
+    let m;
+    if (/^\s*\|.*\|\s*$/.test(l)) { if (list) { out.push(`</${list}>`); list = null; } (table ||= []).push(l); continue; }
+    if (table) { out.push(renderTable(table)); table = null; }
+    if ((m = l.match(/^\s*(?:[-•*]|\u2014)\s+(.*)$/))) { if (list !== "ul") { close(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== "ol") { close(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    close();
+    if ((m = l.match(/^#{1,4}\s+(.*)$/))) { out.push(`<h4>${inline(m[1])}</h4>`); continue; }
+    if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  close();
+  return out.join("");
+}
+/* prices in a reply: «8990 ₽» → «8 990 ₽», set as a figure (display only; the numbers themselves are the server's) */
+function prettyMoney(html) {
+  return html.replace(/(\d[\d\u00a0 ]{2,}(?:[.,]\d{1,2})?)\s?(₽|рублей|рубля|руб\.?)/g, (all, n, cur) => {
+    const v = Number(n.replace(/[\u00a0 ]/g, "").replace(",", "."));
+    return Number.isFinite(v) ? `<span class="money">${v.toLocaleString("ru-RU", { maximumFractionDigits: 2 })}\u00a0₽</span>` : all;
+  });
+}
 function fmt(text) {
-  return esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/(https?:\/\/[^\s<)]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${/sim\/checkout|yoomoney|yookassa/.test(u) ? "Перейти к оплате" : u}</a>`);
+  const t = String(text || "");
+  const looksHtml = /<(b|strong|ul|ol|li|p|br|table|h[34]|i|em)\b[^>]*>/i.test(t);
+  const html = looksHtml ? t.replace(/\n/g, "<br>") : mdToHtml(t);
+  const doc = new DOMParser().parseFromString(`<div>${sanitizeRich(html)}</div>`, "text/html");
+  const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);  // money formatting only in text nodes, never inside tags
+  const texts = []; while (tw.nextNode()) texts.push(tw.currentNode);
+  for (const n of texts) { if (!/\d/.test(n.nodeValue) || n.parentElement.closest("a,code")) continue;
+    const span = doc.createElement("span"); span.innerHTML = prettyMoney(esc(n.nodeValue)); n.replaceWith(...span.childNodes); }
+  return doc.body.firstChild.innerHTML;
 }
 const TOOL_TEXT = { plan_basket: "Рассчитал, где что купить с учётом доставки", watch_price: "Создал поручение следить за ценой", my_watches: "Проверил поручения", find_offers: "Искал по каталогам магазинов", compare_offers: "Сравнил предложения", quote_delivery: "Уточнил условия получения",
   actualize: "Проверил цену и наличие", checkout: "Зафиксировал заказ", payment_init: "Создал ссылку на оплату",
   payment_finish: "Проверил статус оплаты", order_status: "Проверил заказ", explain_payment_failure: "Разобрал причину отказа",
   search_products: "Искал в магазине", list_shops: "Посмотрел список магазинов" };
-function techLine(e) {
+function techLine(e, box) {
   const b = document.createElement("button"); b.className = "tech"; b.type = "button";
-  b.innerHTML = `${e.ok ? ic("check", "ok") : ic("warn", "bad")}${esc(TOOL_TEXT[e.name] || e.name)}<span class="muted">· подробнее</span><pre>${esc((e.name + " " + JSON.stringify(e.args, null, 1) + "\n→ " + JSON.stringify(e.result, null, 1)).slice(0, 1800))}</pre>`;
+  b.innerHTML = `${e.ok ? ic("check", "ok") : ic("warn", "bad")}${esc(TOOL_TEXT[e.name] || e.name)}<span class="muted">подробнее</span><pre>${esc((e.name + " " + JSON.stringify(e.args, null, 1) + "\n→ " + JSON.stringify(e.result, null, 1)).slice(0, 1800))}</pre>`;
   b.onclick = () => b.classList.toggle("open");
-  $("#convo").appendChild(b);
+  (box || $("#convo")).appendChild(b);
 }
-function renderEvent(e, restoring) {
+/* One turn of the assistant, in reading order: the answer first, then what it found, then (folded) how it worked. */
+function renderTurn(events, restoring) {
+  const tools = events.filter((e) => e.type === "tool"), says = events.filter((e) => e.type === "assistant"), errs = events.filter((e) => e.type === "error");
+  if (says.length || tools.length) who();
+  says.forEach((e) => bubble("a", fmt(e.text)));
+  errs.forEach((e) => bubble("e", esc(e.text)));
+  tools.forEach((e) => renderEvent(e, restoring, true));
+  if (tools.length) {
+    const d = document.createElement("details"); d.className = "steps";
+    d.innerHTML = `<summary>Как Енот искал: ${plural(tools.length, "шаг", "шага", "шагов")}</summary>`;
+    tools.forEach((e) => techLine(e, d)); $("#convo").appendChild(d);
+  }
+}
+function renderEvent(e, restoring, noTech) {
   if (e.type === "user") bubble("u", esc(e.text));
   else if (e.type === "assistant") { who(); bubble("a", fmt(e.text)); }
   else if (e.type === "error") bubble("e", esc(e.text));
   else if (e.type === "tool") {
-    techLine(e);
+    if (!noTech) techLine(e);
     if (!e.ok) return;
     if (e.name === "find_offers") { S.results = flatten(e.result); renderResults(); }
     if (e.name === "compare_offers") renderCompareInline(e.result);
     if (e.name === "plan_basket") renderPlan(e.result);
+    if (e.name === "pc_build") renderPcBuild(e.result);
+    if (e.name === "pc_check") renderPcCheck(e.result);
+    if (e.name === "pick_by_specs") renderSpecRank(e.result);
+    if (e.name === "buying_guide") renderGuide(e.result);
     if (!restoring && (e.name === "checkout" || e.name === "payment_init")) { const o = e.result.order || e.result; if (o?.order_id) showOrder(o.order_id); }
   }
 }
@@ -119,20 +246,74 @@ function flatten(r) { return (r.shops || []).flatMap((g) => g.offers.map((o) => 
 const MASCOT = { idle: "Готов помочь с покупками", search: "Ищу по магазинам", validate: "Проверяю цену и наличие", compare: "Сравниваю варианты",
   deal: "Нашёл выгодное предложение", checkout: "Собираю заказ", payment: "Оплата через ЮKassa магазина", delivery: "Заказ оплачен — скоро будет у вас",
   error: "Что-то пошло не так — разберусь" };
-const mascot = (s, text, size = "") => `<figure class="mascot ${size}" data-s="${s}"><img src="/static/mascot/${s}.webp" alt="Енот: ${esc(MASCOT[s])}" width="112" height="76"><figcaption>${esc(text || MASCOT[s])}</figcaption></figure>`;
+/* the 3D Енот (Blender render): which animation plays for which state */
+const M3D = { idle: "idle", search: "look_around", validate: "look_around", compare: "talk", deal: "happy_bounce", checkout: "wave",
+  payment: "idle", delivery: "happy_bounce", error: "idle", answer: "talk" };
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const m3d = (s) => (REDUCED ? "/static/mascot3d/idle.png" : `/static/mascot3d/${M3D[s] || "idle"}.webp`);
+const mascot = (s, text, size = "") => `<figure class="mascot ${size}" data-s="${s}"><img class="m3d" src="${m3d(s)}" alt="Енот: ${esc(MASCOT[s])}" width="65" height="76" loading="lazy"><figcaption>${esc(text || MASCOT[s])}</figcaption></figure>`;
+/* Енот next to the input: idle, looks around while the assistant works, talks when the answer arrives, waves, is happy
+   when something is added to the cart or paid. Temporary states fall back to idle. */
+const BUDDY = { cur: "idle", front: "a", timer: 0, sayTimer: 0 };
+function buddy(state, text = "", ms = 0) {
+  const el = $("#buddy"); if (!el) return;
+  clearTimeout(BUDDY.timer);
+  if (ms) BUDDY.timer = setTimeout(() => buddy("idle"), ms);
+  const say = $("#buddySay");
+  clearTimeout(BUDDY.sayTimer);
+  if (text) { say.textContent = text; say.classList.add("on"); if (ms) BUDDY.sayTimer = setTimeout(() => say.classList.remove("on"), ms); }
+  else say.classList.remove("on");
+  const file = REDUCED ? "/static/mascot3d/idle.png" : `/static/mascot3d/${state}.webp`;
+  if (state === BUDDY.cur) return;
+  BUDDY.cur = state; el.dataset.s = state;
+  const back = BUDDY.front === "a" ? "b" : "a", img = el.querySelector("img." + back);
+  img.onload = () => { if (BUDDY.cur === state) { el.classList.toggle("flip", back === "b"); BUDDY.front = back; } };
+  img.src = file;
+}
+/* «Енот за работой»: while the agent works, the panel shows what it really does (server progress: tool calls in order),
+   with the matching picture of Енот. Without AI (fast search) it is one quick step. */
+const STEP = { understand: ["idle", "Понимаю задачу"], find_offers: ["search", "Ищу по магазинам"], search_products: ["search", "Ищу в магазине"],
+  plan_basket: ["compare", "Считаю, где что выгоднее купить"], compare_offers: ["compare", "Сравниваю варианты"], quote_delivery: ["validate", "Уточняю доставку и самовывоз"],
+  actualize: ["validate", "Проверяю цену и наличие"], list_shops: ["search", "Смотрю, какие магазины подключены"], checkout: ["checkout", "Собираю заказ"],
+  payment_init: ["payment", "Готовлю оплату в кассе магазина"], payment_finish: ["payment", "Проверяю оплату"], order_status: ["delivery", "Смотрю статус заказа"],
+  explain_payment_failure: ["error", "Разбираюсь с отказом оплаты"], watch_price: ["deal", "Ставлю поручение следить за ценой"], my_watches: ["deal", "Смотрю поручения"],
+  request_return: ["checkout", "Оформляю заявку на возврат"],
+  pc_build: ["compare", "Подбираю совместимые комплектующие"], pc_check: ["validate", "Проверяю совместимость"],
+  pick_by_specs: ["compare", "Сравниваю характеристики"], buying_guide: ["idle", "Вспоминаю, на что смотреть при выборе"], returns_status: ["checkout", "Смотрю статус возврата"], answer: ["deal", "Пишу ответ"] };
 function thinking() {
-  const d = bubble("a yk", mascot("search", S.llm ? "Енот ищет по магазинам" : "Ищу по каталогам"));
-  if (S.llm) {  // the AI turn takes 10–20 s on our CPU: Енот shows what an agent does meanwhile
-    const seq = ["search", "compare", "validate"]; let i = 0; const t0 = Date.now();
-    const hint = document.createElement("div"); hint.className = "muted small"; d.appendChild(hint);
-    const tick = () => {
-      if (!d.isConnected) return clearInterval(iv);
-      const s = Math.round((Date.now() - t0) / 1000);
-      if (s && s % 4 === 0) { i = (i + 1) % seq.length; const f = d.querySelector(".mascot"); f.dataset.s = seq[i]; f.querySelector("img").src = `/static/mascot/${seq[i]}.webp`; f.querySelector("figcaption").textContent = "Енот: " + MASCOT[seq[i]].toLowerCase(); }
-      hint.textContent = S.provider === "local" ? `ИИ на нашем сервере, данные не уходят наружу · ${s} с (обычно 10–20 с)` : `${s} с`;
-    };
-    const iv = setInterval(tick, 1000); tick();
-  }
+  const d = bubble("a yk work", `<div class="work-pic"><img class="a" src="${m3d("search")}" alt="" width="200" height="136"><img class="b" src="${m3d("search")}" alt="" width="200" height="136"></div>
+    <div class="work-body"><b class="work-t">${S.llm ? "Енот работает над запросом" : "Ищу по каталогам"}</b><ol class="work-steps"></ol><span class="work-time muted small"></span></div>`);
+  d.setAttribute("aria-live", "polite");
+  const pic = d.querySelector(".work-pic"), list = d.querySelector(".work-steps"), time = d.querySelector(".work-time");
+  let cur = "search", front = "a", real = [], changed = Date.now();
+  const show = (state) => { if (M3D[state] === M3D[cur]) { cur = state; return; } cur = state; const back = front === "a" ? "b" : "a";
+    const img = pic.querySelector("." + back); img.src = m3d(state); pic.dataset.s = state;
+    img.onload = () => { pic.classList.toggle("flip", back === "b"); front = back; }; };
+  // shown steps = what the server reported; after a quiet pause behind a tool call the model is writing the answer
+  const setSteps = (steps) => {
+    if (steps.join() !== real.join()) { real = steps.slice(); changed = Date.now(); }
+    const all = S.llm ? ["understand", ...real] : ["find_offers"];
+    if (S.llm && real.length && Date.now() - changed > 2500) all.push("answer");
+    const keys = [...list.children].map((li) => li.dataset.k);
+    if (keys.join() !== all.join()) {
+      list.textContent = "";
+      all.forEach((k) => { const li = document.createElement("li"); li.dataset.k = k; li.textContent = (STEP[k] || ["search", "Работаю с каталогом"])[1]; list.appendChild(li); });
+    }
+    [...list.children].forEach((li, i) => li.classList.toggle("done", i < all.length - 1));
+    const last = all.at(-1); show(last === "answer" ? "answer" : (STEP[last] || STEP.find_offers)[0]);
+    buddy("look_around", (STEP[last] || ["", "Ищу по магазинам"])[1]);
+  };
+  setSteps([]);
+  const t0 = Date.now(); let stopped = false, busy = false;
+  const tick = async () => {
+    if (stopped || !d.isConnected) { clearInterval(iv); return; }
+    const s = Math.round((Date.now() - t0) / 1000);
+    time.textContent = S.llm ? (S.provider === "local" ? `${s} с · ИИ на нашем сервере, данные не уходят наружу` : `${s} с`) : "";
+    if (S.llm && !busy) { busy = true; try { const p = await api(`/api/chat/${S.sid}/progress`); if (p.running) setSteps(p.steps); } catch (e) { /* progress is optional */ } busy = false; }
+    else if (S.llm) setSteps(real);
+  };
+  const iv = setInterval(tick, 900); tick();
+  d.stop = () => { stopped = true; clearInterval(iv); };
   return d;
 }
 function scrollEnd() { requestAnimationFrame(() => { const last = $("#convo").lastElementChild; if (last) last.scrollIntoView({ behavior: "smooth", block: last.offsetHeight > innerHeight * .7 ? "start" : "end" }); }); }
@@ -165,11 +346,11 @@ async function send(text, opts = {}) {
   rememberDialog(text);
   S.busy = true; $("#sendBtn").disabled = true; $("#home").hidden = true; document.body.classList.add("chatting"); S.lastQuery = text;
   if (opts.echo !== false) bubble("u", esc(text));
-  const wait = thinking(); scrollEnd();
+  const wait = thinking(); scrollEnd(); buddy("look_around", S.llm ? "Понимаю задачу" : "Ищу по каталогам");
   try {
     if (S.llm) {
-      const r = await api(`/api/chat/${S.sid}`, { method: "POST", body: JSON.stringify({ text, near: S.place || null }) });
-      wait.remove(); r.events.filter((e) => e.type !== "user").forEach((e) => renderEvent(e, false));
+      const r = await api(`/api/chat/${S.sid}`, { method: "POST", body: JSON.stringify({ text, near: S.place || null, lang: window.LANG || "ru" }) });
+      wait.stop(); wait.remove(); renderTurn(r.events.filter((e) => e.type !== "user"), false);
       const fin = r.events.filter((e) => e.type === "assistant").at(-1);
       reply = fin ? fin.text : (r.events.find((e) => e.type === "error")?.text || "");
     } else {
@@ -196,10 +377,10 @@ async function send(text, opts = {}) {
     }
   } catch (err) {
     reply = "Не получилось выполнить поиск: " + err.message;
-    wait.remove();
+    wait.stop?.(); wait.remove();
     const d = bubble("e", mascot("error", null, "sm") + esc(err.message) + ` <button class="btn btn-s btn-sm">Повторить</button>`);
     d.querySelector("button").onclick = () => { d.previousElementSibling?.remove(); d.remove(); send(text); };
-  } finally { S.busy = false; $("#sendBtn").disabled = false; scrollEnd(); }
+  } finally { S.busy = false; $("#sendBtn").disabled = false; scrollEnd(); buddy(reply ? "talk" : "idle", "", 3200); }
   return reply;
 }
 
@@ -246,20 +427,18 @@ window.addEventListener("message", (e) => {
   renderSuggestions();
 });
 function renderSuggestions() {
-  const ext = S.ext?.items || [], h = hist(), parts = [];
+  // No suggestions from the buyer's own past searches (the user asked for it): fixed example requests instead,
+  // the same for everyone; i18n.js shows them in English on the English site. The extension block stays: it is opt-in.
+  const ext = S.ext?.items || [], parts = [];
   if (ext.length) {
     parts.push(`<div class="sg" data-sg="extension"><div class="sg-h">Вы недавно смотрели <span class="badge b-n">из расширения Прилавка</span></div>
       ${ext.map((x, i) => `<button class="chip sg-c" type="button" data-ext="${i}"><b>${esc(coreName(x.name))}</b>
         <span>${rub(x.price)} · ${esc(x.domain || "")}${VERDICT_TAG[x.verdict] ? ` · <em>${esc(VERDICT_TAG[x.verdict](x))}</em>` : ""}</span></button>`).join("")}</div>`);
   }
-  if (h.length) {
-    parts.push(`<div class="sg" data-sg="history"><div class="sg-h">Вы недавно искали <button type="button" class="linkbtn" data-clear-hist>очистить</button></div>
-      ${h.map((x, i) => `<button class="chip" type="button" data-hist="${i}">${esc(x.text)}</button>`).join("")}</div>`);
-  }
-  if (!parts.length) parts.push(`<div class="sg" data-sg="examples"><div class="sg-h">Например</div>${EXAMPLES.map((x) => `<button class="chip" type="button">${esc(x)}</button>`).join("")}</div>`);
+  if (S.widget?.categories?.length) parts.push(`<div class="sg" data-sg="widget"><div class="sg-h">Что есть в магазине</div>${S.widget.categories.map((x) => `<button class="chip" type="button">${esc(x)}</button>`).join("")}</div>`);
+  else parts.push(`<div class="sg" data-sg="examples"><div class="sg-h">Примеры запросов</div>${EXAMPLES.map((x) => `<button class="chip" type="button">${esc(x)}</button>`).join("")}</div>`);
   $("#examples").innerHTML = parts.join("");
-  const first = ext[0]?.name || h[0]?.text;
-  $("#msg").placeholder = first ? `Например: ${coreName(first)}` : "Например: перфоратор для бетона до 10 000 ₽ с самовывозом";
+  $("#msg").placeholder = S.widget?.categories?.[0] ? `Что ищете? Например: ${S.widget.categories[0].toLowerCase()}` : "Например: перфоратор для бетона до 10 000 ₽ с самовывозом";
 }
 /* A product seen on another site: deterministic price check (same as the extension), then the usual search. */
 async function checkSeen(name, price, domain) {
@@ -449,6 +628,7 @@ document.addEventListener("click", (e) => {
 
 /* ---------------- cart */
 function addToCart(o) {
+  buddy("happy_bounce", "Добавил в корзину", 2200);
   if (!o) return;
   if (soldOut(o)) { toast("Этого товара нет в наличии", "warn"); return; }
   const ex = S.cart.find((x) => offerKey(x) === offerKey(o));
@@ -482,7 +662,7 @@ function groupHtml(g, q) {
       <span><b>${title}</b> · <span class="num">${fulText(f)}</span><br><span class="muted small">${k === "pickup" ? esc(q?.pickup_address || f?.note || "адрес подтвердит магазин") : esc(f?.note || "по правилам магазина")}</span></span></label>`; };
   const fc = t[sel.type]?.available ? Number(t[sel.type].cost) : 0;
   return `<section class="card grp">
-    <div class="grp-h"><b>${esc(g.shop_name)}</b><span class="muted small">${plural(g.items.length, "товар", "товара", "товаров")}</span></div>
+    <div class="grp-h"><b>${esc(g.shop_name)}</b>${S.shops.find((s) => s.shop_id === g.shop_id && s.payment_mode === "simulator") ? `<span class="badge b-sim" title="Оплата в симуляторе, деньги не списываются">демо-оплата</span>` : `<span class="badge b-ok" title="Оплата на странице ЮKassa этого магазина">ЮKassa</span>`}<span class="muted small">${plural(g.items.length, "товар", "товара", "товаров")}</span></div>
     ${g.items.map((i) => `<div class="ci"><span class="nm">${esc(i.name)}</span><span class="num">${rub(Number(i.price) * i.quantity)}</span>
       <span class="step"><button type="button" data-q="-1" data-k="${esc(offerKey(i))}" aria-label="Меньше">−</button><span>${i.quantity}</span><button type="button" data-q="1" data-k="${esc(offerKey(i))}" aria-label="Больше">+</button></span>
       <button class="btn btn-g btn-sm" data-rm="${esc(offerKey(i))}">Убрать</button></div>`).join("")}
@@ -507,8 +687,11 @@ async function renderCart() {
   const body = gs.length ? `<div class="cart-h"><h2>Корзина</h2><span class="muted small">${plural(gs.length, "магазин", "магазина", "магазинов")}</span></div>` +
     (gs.length > 1 ? `<p class="muted small">Каждый магазин оформляет и принимает оплату отдельно: это разные продавцы.</p>` : "") +
     gs.map((g) => groupHtml(g, S.quotes[g.shop_id])).join("") :
-    S.order ? "" : `<div class="cart-empty" tabindex="0" data-tip="Добавляйте товары из подборки. Здесь будет видна итоговая сумма с получением по каждому магазину.">${ic("cart")}<b>Корзина пуста</b></div>`;
-  $(".layout").classList.toggle("cart-idle", !gs.length && !S.order);
+    "";
+  const had = document.body.classList.contains("has-cart");
+  document.body.classList.toggle("has-cart", !!(gs.length || S.order));
+  if (!had && (gs.length || S.order)) { const c = $(".cart-col"); c.classList.remove("arrive"); void c.offsetWidth; c.classList.add("arrive"); }
+  $("#stCart") && ($("#stCart").textContent = n);
   const html = (S.order ? orderPanel(S.order) : "") + body;
   const active = document.activeElement?.dataset?.addr;
   $("#cartCol").innerHTML = html; $("#cartSheetBody").innerHTML = html;
@@ -616,7 +799,7 @@ async function refreshOrder() {
   if (!changed) return;
   renderCart();
   if (o.status !== "payment_pending") stopPoll();
-  if (o.status === "paid") { toast("Оплата прошла", "ok"); showReceipt(o.order_id); }
+  if (o.status === "paid") { toast("Оплата прошла", "ok"); showReceipt(o.order_id); buddy("happy_bounce", "Оплата прошла", 4000); }
   if (o.status === "payment_failed") explain(o.order_id);
 }
 function startPoll(id) {
@@ -626,7 +809,7 @@ function startPoll(id) {
     // A real YooKassa shop may have no webhook to us configured: every 4th tick check the payment itself
     // (get_payment through the shop's MCP, read-only). The simulator notifies us directly.
     // 10 s for the first 2 min, then 30 s: saves the shop's MCP quota
-    if (n % (n <= 48 ? 4 : 12) === 0 && S.order && S.order.payment_gateway === "ЮKassa MCP") { try { await tool("payment_finish", { order_id: id }); } catch (e) { /* next tick */ } }
+    if (n % (n <= 48 ? 4 : 12) === 0 && S.order && String(S.order.payment_gateway || "").startsWith("ЮKassa")) { try { await tool("payment_finish", { order_id: id }); } catch (e) { /* next tick */ } }
     refreshOrder();
   }, 2500);
 }
@@ -702,7 +885,8 @@ document.addEventListener("click", async (e) => {
     let r;
     const save = !!$$("[data-save-card]").find((x) => x.offsetParent)?.checked;
     if (save) track("card_save_consent", { shop_id: S.order.shop_id });
-    try { r = await tool("pay", { order_id: S.order.order_id, cart_hash: S.order.cart_hash, method: "link", save_card: save }); }
+    const pm = S.pm[S.order.shop_id];
+    try { r = await tool("pay", { order_id: S.order.order_id, cart_hash: S.order.cart_hash, method: "link", save_card: save, ...(pm ? { payment_method: pm } : {}) }); }
     catch (err) { r = { ok: false, error: { code: "NETWORK", message: err.message } }; }
     if (!r.ok) {
       w?.close(); pay.disabled = false; pay.textContent = "Попробовать снова";
@@ -754,7 +938,15 @@ $("#examples").onclick = (e) => {
   if (c.dataset.hist != null) { track("suggestion_clicked", { source: "history" }); send(hist()[Number(c.dataset.hist)].text); return; }
   track("suggestion_clicked", { source: "example" }); send(c.textContent);
 };
-$("#cartBtn").onclick = () => { if (isMobile()) openSheet("#cartSheet"); else $("#cartCol").scrollIntoView({ behavior: "smooth" }); };
+$("#cats").onclick = (e) => {
+  const c = e.target.closest("[data-cat]"); if (!c) return;
+  track("suggestion_clicked", { source: "category", q: c.dataset.cat }); send(c.dataset.cat);
+};
+function openCartView() {
+  if (!S.cart.length && !S.order) { toast("Корзина пуста: добавьте товар из подборки"); return; }
+  if (isMobile()) openSheet("#cartSheet"); else { closeSheets(); $("#cartCol").scrollIntoView({ behavior: "smooth", block: "start" }); $(".cart-col").classList.remove("arrive"); void $(".cart-col").offsetWidth; $(".cart-col").classList.add("arrive"); }
+}
+$("#cartBtn").onclick = openCartView;
 $("#fab").onclick = () => openSheet("#cartSheet");
 $("#scrim").onclick = closeSheets;
 $$("[data-close]").forEach((b) => (b.onclick = closeSheets));
@@ -764,21 +956,52 @@ renderCart = async function () { await _origRender(); if (S.why && S.order?.stat
 /* ---------------- payment options: card page (optionally save the card), one-click saved card, invoice */
 S.saved = {}; S.consent = "";
 async function loadSaved(o) {
-  if (!o || o.payment_gateway !== "ЮKassa MCP") return;
+  if (!o || !String(o.payment_gateway || "").startsWith("ЮKassa")) return;
   try { const r = await tool("saved_methods", { shop_id: o.shop_id }); if (r.ok) { S.saved[o.shop_id] = r.result.saved; S.consent = r.result.consent; } } catch (e) { /* no cards */ }
 }
+/* payment methods: an API-mode shop lets the buyer pick the method here (sent to ЮKassa as payment_method_data);
+   an MCP shop shows the methods its ЮKassa page offers — the buyer picks there */
+const PM = { bank_card: "Банковская карта", yoo_money: "ЮMoney", sberbank: "SberPay", tinkoff_bank: "T-Pay", sbp: "СБП" };
+const PM_ICON = { bank_card: "card", yoo_money: "wallet", sberbank: "bank", tinkoff_bank: "bank", sbp: "qr" };
+S.pm = {};
+function payMethods(o) {
+  const shop = S.shops.find((x) => x.shop_id === o.shop_id) || {};
+  const list = (shop.payment_methods || ["bank_card"]).filter((m) => PM[m]);
+  if (!shop.choose_method || list.length < 2) {
+    S.pm[o.shop_id] = null;
+    return list.length > 1 ? `<p class="muted small pm-note">${ic("info")} На странице ЮKassa можно оплатить: ${list.map((m) => PM[m]).join(", ")}</p>` : "";
+  }
+  if (!list.includes(S.pm[o.shop_id])) S.pm[o.shop_id] = list[0];
+  return `<div class="pm-pick" role="radiogroup" aria-label="Способ оплаты">${list.map((m) =>
+    `<button type="button" role="radio" aria-checked="${S.pm[o.shop_id] === m}" class="pm${S.pm[o.shop_id] === m ? " on" : ""}" data-pm="${m}" data-pm-shop="${esc(o.shop_id)}">${ic(PM_ICON[m])}<span>${PM[m]}</span></button>`).join("")}</div>`;
+}
+function payLabel(o) {
+  if (o.status === "payment_failed") return "Попробовать оплатить снова";
+  const pm = S.pm[o.shop_id];
+  return pm && pm !== "bank_card" ? `Оплатить через ${PM[pm]} ${rub(o.total)}` : `Оплатить ${rub(o.total)}`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pm]");
+  if (!b) return;
+  S.pm[b.dataset.pmShop] = b.dataset.pm;
+  b.parentElement.querySelectorAll("[data-pm]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
+  const btn = document.querySelector(`[data-pay="${CSS.escape(S.order?.order_id || "")}"]`);
+  if (btn && S.order) btn.textContent = payLabel(S.order);
+});
 function payOptions(o, sim) {
-  const main = `<button class="btn btn-p btn-block btn-lg" style="margin-top:10px" data-pay="${esc(o.order_id)}">${o.status === "payment_failed" ? "Попробовать оплатить снова" : "Оплатить картой " + rub(o.total)}</button>`;
+  if (!sim) var pick = payMethods(o);
+  const main = `<button class="btn btn-p btn-block btn-lg" style="margin-top:10px" data-pay="${esc(o.order_id)}">${sim ? (o.status === "payment_failed" ? "Попробовать оплатить снова" : "Оплатить картой " + rub(o.total)) : payLabel(o)}</button>`;
   if (sim) return `${main}<p class="muted small" style="margin:6px 0 0">Демо-режим: откроется страница <b>симулятора оплаты</b>. Это не ЮKassa, деньги не списываются.</p>`;
   const cards = S.saved[o.shop_id] || [];
   return `<div class="payopts">
     ${cards.map((c) => `<button class="btn btn-s btn-block btn-lg" data-pay-saved="${c.id}" data-title="${esc(c.title)}">Оплатить картой ${esc(c.title)} в 1 клик</button>`).join("")}
     ${cards.length ? `<div class="or">или</div>` : ""}
+    ${pick || ""}
     ${main.replace('style="margin-top:10px" ', "")}
     ${cards.length ? "" : `<label class="savecard"><input type="checkbox" data-save-card> <span>Запомнить карту для оплаты в 1 клик в «${esc(o.shop_name)}»</span>
       <small>${esc(S.consent || "ЮKassa сохранит карту; Прилавок хранит только её идентификатор. Каждое списание — только после вашего подтверждения, ИИ-помощник списать не может. Отозвать — в меню ⋯ → Сохранённые карты.")}</small></label>`}
     <button class="btn btn-g btn-block" data-invoice="${esc(o.order_id)}">Получить счёт на оплату — действует 3 дня</button>
-    <p class="muted small" style="margin:0">Оплата на защищённой странице ЮKassa этого магазина: данные карты вводятся только там. Счёт удобно переслать тому, кто платит.</p></div>`;
+    <p class="muted small" style="margin:0">Оплата на защищённой странице ЮKassa этого магазина: данные карты и кошелька вводятся только там. Счёт удобно переслать тому, кто платит.</p></div>`;
 }
 document.addEventListener("click", async (e) => {
   const ps = e.target.closest("[data-pay-saved]"), inv = e.target.closest("[data-invoice]"), cp = e.target.closest("[data-copy]");
@@ -867,7 +1090,19 @@ function renderDialogs() {
 }
 async function openMenu() {
   openSheet("#menuSheet"); $("#histList").innerHTML = `<div class="skel" style="height:80px"></div>`;
+  $("#simNote").hidden = !S.sim;
+  $("#stCart").textContent = S.cart.reduce((a, i) => a + i.quantity, 0);
+  api(`/api/view/${S.sid}/orders`).then((l) => { $("#stOrders").textContent = l.length; }).catch(() => {});
+  api(`/api/view/${S.sid}/watches`).then((l) => { $("#stWatches").textContent = l.filter((w) => w.status === "active").length; }).catch(() => {});
+  renderAccount();
   await loadDialogs(); renderDialogs(); track("menu_opened", {});
+}
+function applyWidget() {
+  const w = S.widget; if (!w) return;
+  const t = $("#embedTitle"); if (t) t.textContent = w.name;
+  document.title = w.name + " — помощник";
+  const h = $("#home h1"); if (h) h.innerHTML = "Чем <em>помочь?</em>";
+  const l = $("#home .lead"); if (l) l.textContent = `Опишите, что нужно, — подберу из каталога магазина «${w.name}», сравню варианты и помогу оформить заказ.`;
 }
 function resetConvo() {
   $("#convo").innerHTML = ""; S.results = null; S.cmp = []; renderCmpBar();
@@ -875,7 +1110,7 @@ function resetConvo() {
 }
 async function newChat() {
   if (S.busy) return;
-  const r = await api("/api/chat/session", { method: "POST", body: JSON.stringify({ same_buyer_as: S.sid }) });
+  const r = await api("/api/chat/session", { method: "POST", body: JSON.stringify({ same_buyer_as: S.sid, ...(SCOPE ? { shop_scope: SCOPE, demo: !!window.PRILAVOK_DEMO } : {}) }) });
   S.sid = r.session_id; localStorage.setItem("prilavok_sid", S.sid);
   resetConvo(); closeSheets(); $("#msg").focus(); track("dialog_new", {});
 }
@@ -899,6 +1134,7 @@ document.addEventListener("click", (e) => {
   if (m.dataset.menu === "watches") openWatches();
   if (m.dataset.menu === "tg") linkTelegram();
   if (m.dataset.menu === "place") openPlace();
+  if (m.dataset.menu === "cart") { closeSheets(); openCartView(); }
 });
 
 /* ---------------- комплект из нескольких товаров: где что купить с учётом доставки каждого магазина */
@@ -944,7 +1180,7 @@ document.addEventListener("click", async (e) => {
 
 /* ---------------- поручения: «купи, когда подешевеет» — the server watches prices itself */
 async function openWatch(o) {
-  const real = S.shops.find((s) => s.shop_id === o.shop_id)?.payment_mode === "yookassa_mcp";
+  const real = S.shops.find((s) => s.shop_id === o.shop_id)?.payment_mode !== "simulator";
   if (real && !S.saved[o.shop_id]) await loadSaved({ shop_id: o.shop_id, payment_gateway: "ЮKassa MCP" });
   const cards = real ? S.saved[o.shop_id] || [] : [];
   const target = Math.floor(Number(o.price) * 0.95);
@@ -1024,4 +1260,76 @@ async function linkTelegram() {
   } catch (e) { w?.close(); toast(e.message, "err"); }
 }
 
-boot().then(pollWatches).catch((e) => bubble("e", "Не удалось загрузить: " + esc(e.message)));
+boot().then(pollWatches).then(() => {
+  if (!sessionStorage.getItem("plv-wave")) { sessionStorage.setItem("plv-wave", "1"); buddy("wave", "Привет! Я Енот, помогу с покупками", 3000); }
+}).catch((e) => bubble("e", "Не удалось загрузить: " + esc(e.message)));
+
+/* ---------------- PC builder, compatibility, ranking by a characteristic, buying guides */
+const CHK = { ok: ["check", "ok", "Совместимо"], warn: ["warn", "warn", "Есть оговорка"], fail: ["x", "bad", "Несовместимо"], nodata: ["info", "muted", "Нет данных"] };
+const checkList = (checks) => `<ul class="pc-checks">${checks.map((c) => { const k = CHK[c.status] || CHK.nodata;
+  return `<li class="c-${c.status}">${ic(k[0], k[1])}<span><b>${esc(c.check)}</b><small>${esc(c.detail)}</small></span></li>`; }).join("")}</ul>`;
+const partRows = (parts) => `<table class="pc-parts"><tbody>${parts.map((p) => `<tr><th>${esc(p.kind_name)}</th><td><b>${esc(p.name)}</b>
+  <small>${Object.entries(p.specs || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(" · ")}</small></td><td class="num">${rub(p.price)}</td></tr>`).join("")}</tbody></table>`;
+function pcBlock(b, title, key) {
+  const fails = b.checks.filter((c) => c.status === "fail").length, warns = b.checks.filter((c) => c.status === "warn").length;
+  return `<div class="grp-h"><b>${ic("chip")} ${esc(title)}</b><span class="badge ${b.all_ok ? "b-ok" : "b-err"}">${rub(b.total)}</span></div>
+    <p class="muted small" style="margin:2px 0 8px">Магазин «${esc(b.shop_name)}» · все детали одним заказом</p>
+    ${partRows(b.parts)}
+    <details class="pc-det" ${fails ? "open" : ""}><summary>${fails ? `${ic("x", "bad")} Несовместимо: ${fails}` : `${ic("check", "ok")} Совместимость проверена: ${plural(b.checks.length, "проверка", "проверки", "проверок")}`}${warns ? ` · оговорок: ${warns}` : ""}</summary>${checkList(b.checks)}</details>
+    ${(b.notes || []).map((n) => `<div class="callout warn small" style="margin-top:6px">${esc(n)}</div>`).join("")}
+    ${key ? `<button class="btn btn-p btn-block" data-pc-add="${key}" style="margin-top:10px">Положить сборку в корзину</button>` : ""}`;
+}
+function renderPcBuild(r) {
+  const d = document.createElement("div"); d.className = "card pad pc";
+  S.pc = r;
+  if (!r.ok_build) {
+    d.innerHTML = `<div class="callout warn">${esc(r.note)}${r.over_budget_by ? ` Самая доступная совместимая сборка дороже бюджета на ${rub(r.over_budget_by)}.` : ""}</div>${r.cheapest ? pcBlock(r.cheapest, "Самая доступная совместимая сборка", "cheapest") : ""}`;
+    $("#convo").appendChild(d); scrollEnd(); return;
+  }
+  const req = r.requirements;
+  d.innerHTML = `${mascot("deal", `Сборка для задачи «${r.purpose_name}»`, "sm")}
+    ${pcBlock(r.best, "Лучшая сборка в бюджете", "best")}
+    ${r.budget ? `<p class="small" style="margin:8px 0 0">Бюджет ${rub(r.budget)}, остаётся ${rub(r.budget_left)}. Условия: память от ${req.ram_gb} ГБ, SSD от ${req.ssd_gb >= 1000 ? req.ssd_gb / 1000 + " ТБ" : req.ssd_gb + " ГБ"}${req.wifi ? ", Wi-Fi" : ""}.</p>` : ""}
+    ${r.cheaper ? `<details class="pc-alt"><summary>Дешевле на ${rub(r.cheaper.saves)}: ${esc(r.cheaper.parts.filter((p) => ["cpu", "gpu"].includes(p.kind)).map((p) => p.name).join(" + "))}</summary>${pcBlock(r.cheaper, "Вариант дешевле", "cheaper")}</details>` : ""}
+    ${r.stronger ? `<details class="pc-alt"><summary>Сильнее, но дороже бюджета на ${rub(r.stronger.extra)}</summary>${pcBlock(r.stronger, "Вариант сильнее", "stronger")}</details>` : ""}
+    <p class="muted small" style="margin:8px 0 0">${esc(r.method)}</p>`;
+  $("#convo").appendChild(d); scrollEnd();
+}
+function renderPcCheck(r) {
+  const d = document.createElement("div"); d.className = "card pad pc";
+  if (!r.found) { d.innerHTML = `<div class="callout info">${esc(r.note)}</div>`; $("#convo").appendChild(d); return; }
+  d.innerHTML = `<div class="grp-h"><b>${ic("chip")} Проверка совместимости</b><span class="badge ${r.all_ok ? "b-ok" : "b-err"}">${r.all_ok ? "совместимо" : "есть несовместимость"}</span></div>
+    ${partRows(r.parts)}${r.checks.length ? checkList(r.checks) : `<p class="muted small">Для проверки нужны хотя бы две связанные детали (например, процессор и плата).</p>`}
+    ${r.missing.length ? `<div class="callout info small" style="margin-top:8px">Для готового компьютера ещё нужно: ${esc(r.missing.join(", "))}.</div>` : ""}`;
+  $("#convo").appendChild(d); scrollEnd();
+}
+function renderSpecRank(r) {
+  if (!r.ranking?.length) return;
+  const d = document.createElement("div"); d.className = "card pad";
+  d.innerHTML = `<div class="grp-h"><b>${ic("chart")} Лучшие по параметру «${esc(r.ranking[0].param)}»</b><span class="muted small">${r.better === "more" ? "больше — лучше" : "меньше — лучше"}</span></div>
+    <table class="pc-parts"><tbody>${r.ranking.slice(0, 6).map((o, i) => `<tr><th>${i + 1}</th><td><b>${esc(o.name)}</b><small>${esc(o.shop_name || "")}</small></td><td><b>${esc(o.value)}</b></td><td class="num">${rub(o.price)}</td>
+    <td><button class="btn btn-s btn-sm" data-add-offer="${esc(o.shop_id)}|${esc(o.offer_id)}" aria-label="В корзину">${ic("plus")}</button></td></tr>`).join("")}</tbody></table>
+    ${r.without_value?.length ? `<p class="muted small" style="margin:6px 0 0">Без этого параметра в данных магазина: ${esc(r.without_value.slice(0, 4).map((x) => x.name).join(", "))}.</p>` : ""}`;
+  $("#convo").appendChild(d); scrollEnd();
+}
+function renderGuide(r) {
+  if (!r.found) return;
+  const d = document.createElement("div"); d.className = "card pad guide";
+  d.innerHTML = `<div class="grp-h"><b>${ic("info")} ${esc(r.title)}</b></div><ul>${r.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+    <p class="muted small" style="margin:6px 0 0">${esc(r.source)}</p>`;
+  $("#convo").appendChild(d); scrollEnd();
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pc-add]");
+  if (b && S.pc) {
+    const build = S.pc[b.dataset.pcAdd]; if (!build) return;
+    b.disabled = true; let n = 0;
+    for (const p of build.parts) if (await addFresh(p.shop_id, p.offer_id, 1)) n += 1;
+    saveCart(); renderCart(); track("pc_to_cart", { items: n, total: Number(build.total) });
+    toast(`Сборка в корзине: ${plural(n, "позиция", "позиции", "позиций")}`, "ok"); buddy("happy_bounce", "Сборка в корзине", 2500);
+    if (isMobile()) openSheet("#cartSheet");
+    return;
+  }
+  const a = e.target.closest("[data-add-offer]");
+  if (a) { const [shop, offer] = a.dataset.addOffer.split("|"); a.disabled = true; if (await addFresh(shop, offer, 1)) { saveCart(); renderCart(); toast("Добавлено в корзину", "ok"); buddy("happy_bounce", "Добавил в корзину", 2200); } a.disabled = false; }
+});

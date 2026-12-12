@@ -102,7 +102,7 @@ def compute() -> dict[str, Any]:
     with connect() as conn:
         verify = [json.loads(r[0]) for r in conn.execute(
             "SELECT summary_json FROM bench_runs WHERE kind='shop_verify' ORDER BY id DESC LIMIT 50").fetchall()]
-    real_paid = sum(Decimal(o["total"]) for o in orders if o["status"] == "paid" and o["payment_mode"] == "yookassa_mcp")
+    real_paid = sum(Decimal(o["total"]) for o in orders if o["status"] == "paid" and o["payment_mode"] != "simulator")
     sim_paid = sum(Decimal(o["total"]) for o in orders if o["status"] == "paid" and o["payment_mode"] == "simulator")
     return {
         "funnel": funnel,

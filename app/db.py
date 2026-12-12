@@ -187,6 +187,8 @@ CREATE TABLE IF NOT EXISTS tg_link_codes (code TEXT PRIMARY KEY, buyer_id TEXT N
 CREATE TABLE IF NOT EXISTS tg_callbacks (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, data TEXT NOT NULL,
     created_at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS tg_reminders (order_id TEXT PRIMARY KEY, sent_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS tg_support (admin_chat INTEGER NOT NULL, admin_msg INTEGER NOT NULL, user_chat INTEGER NOT NULL,
+    created_at REAL NOT NULL, PRIMARY KEY (admin_chat, admin_msg));
 CREATE TABLE IF NOT EXISTS watches (
     id INTEGER PRIMARY KEY AUTOINCREMENT, buyer_id TEXT NOT NULL, query TEXT, shop_id TEXT, offer_id TEXT,
     max_price TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, max_total TEXT NOT NULL, contact TEXT,
@@ -226,10 +228,11 @@ def _db_file() -> str:
 # Columns added after the first deploy (idempotent, kept for databases created before versioning).
 LEGACY_COLUMNS = {
     "offers": [("oldprice", "TEXT"), ("delivery_json", "TEXT"), ("pickup_json", "TEXT")],
-    "shops": [("delivery_json", "TEXT"), ("import_stats_json", "TEXT"), ("receipt_json", "TEXT"), ("merchant_key_hash", "TEXT")],
+    "shops": [("delivery_json", "TEXT"), ("import_stats_json", "TEXT"), ("receipt_json", "TEXT"), ("merchant_key_hash", "TEXT"),
+              ("payment_methods_json", "TEXT"), ("gateway", "TEXT")],
     "orders": [("channel", "TEXT"), ("subtotal", "TEXT"), ("delivery_cost", "TEXT"), ("session_id", "TEXT"),
                ("contact_json", "TEXT")],
-    "chat_sessions": [("experiment_task_id", "INTEGER")],
+    "chat_sessions": [("experiment_task_id", "INTEGER"), ("scope_shop", "TEXT")],
     "payment_attempts": [("kind", "TEXT"), ("invoice_id", "TEXT"), ("save_method", "TEXT")],
     "webhook_events": [("event", "TEXT"), ("ip", "TEXT")],
 }
@@ -255,6 +258,16 @@ MIGRATIONS: list[tuple[int, str]] = [
         CREATE INDEX IF NOT EXISTS attempts_open ON payment_attempts(status, updated_at);
         CREATE INDEX IF NOT EXISTS refunds_open ON refunds(status, updated_at);
     """),
+    (4, """
+        -- sign-in with VK ID / Yandex ID: an external account is linked to one buyer_id (orders, cards, watches stay with it)
+        CREATE TABLE IF NOT EXISTS buyer_accounts (provider TEXT NOT NULL, subject TEXT NOT NULL, buyer_id TEXT NOT NULL,
+            name TEXT, avatar TEXT, created_at REAL NOT NULL, last_login_at REAL NOT NULL, PRIMARY KEY (provider, subject));
+        CREATE INDEX IF NOT EXISTS buyer_accounts_buyer ON buyer_accounts(buyer_id);
+        CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, provider TEXT NOT NULL, verifier TEXT NOT NULL,
+            session_id TEXT, created_at REAL NOT NULL);
+        -- migration 3 opened with a comment and its first index was skipped on databases that ran it
+        CREATE INDEX IF NOT EXISTS attempts_open ON payment_attempts(status, updated_at)
+    """),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -272,8 +285,10 @@ def init_db() -> int:
             conn.execute("BEGIN IMMEDIATE")
             try:
                 if conn.execute("PRAGMA user_version").fetchone()[0] < version:
-                    for stmt in (x.strip() for x in sql.split(";")):
-                        if stmt and not stmt.startswith("--"):
+                    # comment lines are dropped first: a statement that opens with a comment used to be skipped whole
+                    clean = "\n".join(ln for ln in sql.splitlines() if not ln.strip().startswith("--"))
+                    for stmt in (x.strip() for x in clean.split(";")):
+                        if stmt:
                             conn.execute(stmt)
                     conn.execute(f"PRAGMA user_version = {int(version)}")
                 conn.execute("COMMIT")

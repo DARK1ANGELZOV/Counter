@@ -71,7 +71,8 @@ make install            # venv + точные версии зависимост�
 cp .env.example .env    # заполнить PRILAVOK_SECRET_KEY, PRILAVOK_ADMIN_TOKEN, PRILAVOK_CLIENT_KEYS, ANTHROPIC_API_KEY
 make run                # http://127.0.0.1:18990
 make check              # ruff + mypy + pytest (то же гоняет CI и деплой перед переключением)
-make deploy             # выкатка закоммиченного кода с проверками, бэкапом, откатом и push на GitHub (docs/RUNBOOK.md)
+git push origin main    # CD: GitHub Actions проверяет и выкатывает на сервер, доступ к серверу не нужен (docs/DEPLOY.md)
+make deploy             # аварийная выкатка администратором по SSH (docs/RUNBOOK.md)
 make bench              # Red Team (100 сценариев) + бенчмарк «намерение → оплата» (10 сценариев)
 make screens            # браузерные сценарии + скриншоты в docs/screens (создают тестовые заказы)
 make reset-analytics    # пометить всё накопленное как тестовые данные перед пилотом (ничего не удаляет)

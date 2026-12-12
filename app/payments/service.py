@@ -126,7 +126,7 @@ INVOICE_DAYS = 3
 
 
 def payment_init(order_id: str, cart_hash: str, buyer_id: str | None, method: str = "link", save_card: bool = False,
-                 saved_id: int | None = None) -> dict[str, Any]:
+                 saved_id: int | None = None, payment_method: str | None = None) -> dict[str, Any]:
     """method: link — payment page; invoice — invoice page valid INVOICE_DAYS days; saved — one-click with a saved card.
     save_card / saved_id are set ONLY by an explicit action of the buyer in the UI (not available to AI agents)."""
     if method not in ("link", "invoice", "saved"):
@@ -217,6 +217,14 @@ def payment_init(order_id: str, cart_hash: str, buyer_id: str | None, method: st
         raise
     if rec:
         args["receipt"] = rec
+    # the buyer's choice (SberPay, T-Pay, СБП…) is passed only where the gateway can honour it (REST API); with MCP the
+    # method is chosen on the YooKassa page itself
+    from app.payments.api_gateway import YooKassaAPIGateway
+    if payment_method and method == "link" and isinstance(gw, YooKassaAPIGateway):
+        if payment_method not in registry_methods(order["shop_id"]):
+            _update_attempt(attempt_id, status="failed_to_create")
+            raise ValidationFailed("Этот способ оплаты магазин не принимает")
+        args["payment_method"] = payment_method
     if method == "invoice":
         return _create_invoice(order, attempt_id, n, args, gw, buyer_id)
     try:
@@ -586,3 +594,8 @@ def list_orders(limit: int = 50) -> list[dict[str, Any]]:
 
 __all__ = ["payment_init", "payment_finish", "handle_webhook", "release_hold", "cancel_order",
            "list_orders", "NotFound", "dumps"]
+
+
+def registry_methods(shop_id: str) -> list[str]:
+    from app.merchants.registry import get_shop, payment_methods
+    return payment_methods(get_shop(shop_id))

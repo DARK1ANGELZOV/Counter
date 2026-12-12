@@ -25,6 +25,7 @@ class Sync:
 def bot(env: Any, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
     from app.config import get_settings
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_MODE", "shop")
     get_settings.cache_clear()
     sent: list[tuple[str, dict[str, Any]]] = []
     monkeypatch.setattr(tg, "call", lambda method, **p: sent.append((method, p)) or {"ok": True, "result": {}})
@@ -115,3 +116,95 @@ def test_webhook_needs_secret(bot: Any) -> None:
     c = TestClient(main.app)
     assert c.post("/tg/webhook", json={"update_id": 1}).status_code == 403
     assert c.post("/tg/webhook", json={"update_id": 1}, headers={"X-Telegram-Bot-Api-Secret-Token": tg.secret()}).status_code == 200
+
+
+# ---------------------------------------------------------------- support mode
+ADMINS = (579441271, 982021218)
+
+
+@pytest.fixture
+def support(env: Any, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    from app.config import get_settings
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_MODE", "support")
+    monkeypatch.setenv("TELEGRAM_SUPPORT_CHATS", ",".join(map(str, ADMINS)))
+    get_settings.cache_clear()
+    sent: list[tuple[str, dict[str, Any]]] = []
+    counter = iter(range(1000, 10**6))
+
+    def fake(method: str, **p: Any) -> dict[str, Any]:
+        sent.append((method, p))
+        return {"ok": True, "result": {"message_id": next(counter)}}
+    monkeypatch.setattr(tg, "call", fake)
+    monkeypatch.setattr(tg, "_pool", Sync())
+    return sent
+
+
+def pm(chat: int, text: str | None = None, mid: int = 1, reply_to: int | None = None, **extra: Any) -> dict[str, Any]:
+    m: dict[str, Any] = {"message_id": mid, "chat": {"id": chat, "type": "private"},
+                         "from": {"id": chat, "first_name": "Иван", "username": "ivan"}, **extra}
+    if text is not None:
+        m["text"] = text
+    if reply_to:
+        m["reply_to_message"] = {"message_id": reply_to}
+    return {"message": m}
+
+
+def test_support_question_goes_to_both_admins_and_reply_comes_back(support: Any) -> None:
+    user_chat = 777
+    tg.handle_update(pm(user_chat, "/start"))
+    w = msgs(support, user_chat)[-1]["text"]
+    assert "Помогите нам сделать «Прилавок» лучше" in w and "Скриншот и описание ошибки" in w and "Прилавок 2.0" in w
+    support.clear()
+    tg.handle_update(pm(user_chat, "Не пришёл чек, что делать?", mid=5))
+    copies = [p for m, p in support if m == "copyMessage"]
+    assert sorted(p["chat_id"] for p in copies) == sorted(ADMINS)          # both support chats got the question
+    assert all(p["from_chat_id"] == user_chat and p["message_id"] == 5 for p in copies)
+    heads = [p for m, p in support if m == "sendMessage" and p["chat_id"] in ADMINS]
+    assert all("id <code>777</code>" in p["text"] and "@ivan" in p["text"] for p in heads)
+    assert "передано команде" in msgs(support, user_chat)[-1]["text"]
+    # no shopping: the text was not treated as a search
+    assert not any(m == "sendMessage" and "магазин" in p.get("text", "").lower() and p["chat_id"] == user_chat
+                   for m, p in support if "передано" not in p.get("text", ""))
+
+    # a second message right away: forwarded, but no repeated "thanks"
+    support.clear()
+    tg.handle_update(pm(user_chat, "И ещё вопрос", mid=6))
+    assert len([1 for m, _ in support if m == "copyMessage"]) == 2 and not msgs(support, user_chat)
+
+    # admin replies to the forwarded copy → the user gets the answer; the other admin sees it
+    copy_id = 1000 + 100  # unknown id is rejected below; take the real one from the DB instead
+    from app.db import connect
+    with connect() as conn:
+        copy_id = conn.execute("SELECT admin_msg FROM tg_support WHERE admin_chat=? AND user_chat=? ORDER BY admin_msg DESC",
+                               (ADMINS[0], user_chat)).fetchone()["admin_msg"]
+    support.clear()
+    tg.handle_update(pm(ADMINS[0], "Чек придёт на почту в течение часа.", reply_to=copy_id))
+    answer = msgs(support, user_chat)
+    assert answer and "Ответ поддержки" in answer[0]["text"] and "в течение часа" in answer[0]["text"]
+    assert msgs(support, ADMINS[0])[-1]["text"] == "Отправлено."
+    assert "в течение часа" in msgs(support, ADMINS[1])[-1]["text"]
+
+
+def test_support_admin_without_reply_gets_a_hint_and_nothing_leaks(support: Any) -> None:
+    tg.handle_update(pm(ADMINS[1], "привет"))
+    assert "reply" in msgs(support, ADMINS[1])[-1]["text"]
+    assert not [1 for m, _ in support if m == "copyMessage"]
+    support.clear()
+    tg.handle_update(pm(ADMINS[0], "ответ", reply_to=424242))              # reply to something that is not an обращение
+    assert "reply" in msgs(support, ADMINS[0])[-1]["text"] and len(support) == 1
+
+
+def test_support_forwards_photos_and_html_is_escaped(support: Any) -> None:
+    tg.handle_update({"message": {"message_id": 9, "chat": {"id": 555, "type": "private"},
+                                  "from": {"id": 555, "first_name": "<b>x</b>"}, "photo": [{"file_id": "f"}]}})
+    assert len([1 for m, _ in support if m == "copyMessage"]) == 2
+    heads = [p["text"] for m, p in support if m == "sendMessage" and p["chat_id"] in ADMINS]
+    assert heads and all("&lt;b&gt;x&lt;/b&gt;" in h for h in heads)
+
+
+def test_support_setup_registers_only_support_command(support: Any) -> None:
+    r = tg.setup()
+    assert r["mode"] == "support" and r["support_chats"] == 2
+    cmds = next(p for m, p in support if m == "setMyCommands")["commands"]
+    assert [c["command"] for c in cmds] == ["start"]

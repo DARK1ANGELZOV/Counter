@@ -53,6 +53,26 @@ def overview(shop_id: str) -> dict[str, Any]:
             "refunds_waiting": pending_refunds, "webhook": service.webhook_stats(shop_id)}
 
 
+def widget_stats(shop_id: str) -> dict[str, Any]:
+    """The shop's own widget in numbers: dialogs, searches, orders and payments of the buyers who opened it.
+    Counted from sessions created with this shop as the scope; service traffic is excluded."""
+    real = "buyer_id NOT LIKE 'bench:%' AND buyer_id NOT LIKE 'verify:%' AND buyer_id NOT LIKE 'rt:%' AND buyer_id NOT LIKE 'demo:%'"
+    asked = ("(transcript_json <> '[]' OR session_id IN (SELECT session_id FROM events WHERE name IN ('search_performed','query_submitted') "
+             "AND session_id IS NOT NULL))")
+    with connect() as conn:  # a dialog counts once the buyer asked something; opening the widget is not a dialog
+        rows = conn.execute(f"SELECT session_id, buyer_id, created_at FROM chat_sessions WHERE scope_shop=? AND {real} AND {asked}", (shop_id,)).fetchall()
+        if not rows:
+            return {"dialogs": 0, "searches": 0, "orders": 0, "paid": 0, "paid_amount": "0.00", "since": None}
+        ids, buyers = [r[0] for r in rows], sorted({r[1] for r in rows})
+        qs, qb = ",".join("?" * len(ids)), ",".join("?" * len(buyers))
+        searches = conn.execute(f"SELECT COUNT(*) FROM events WHERE name='search_performed' AND session_id IN ({qs})", ids).fetchone()[0]
+        o = conn.execute("SELECT COUNT(*), SUM(status IN ('paid','partially_refunded','refunded')), "
+                         "COALESCE(SUM(CASE WHEN status IN ('paid','partially_refunded','refunded') THEN CAST(total AS REAL) END),0) "
+                         f"FROM orders WHERE shop_id=? AND buyer_id IN ({qb})", [shop_id, *buyers]).fetchone()
+    return {"dialogs": len(ids), "searches": searches, "orders": o[0], "paid": int(o[1] or 0),
+            "paid_amount": f"{Decimal(str(o[2])):.2f}", "since": min(r[2] for r in rows)}
+
+
 def orders(shop_id: str, limit: int = 50) -> list[dict[str, Any]]:
     from app.orders.checkout import order_view
     with connect() as conn:

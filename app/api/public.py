@@ -47,6 +47,36 @@ async def state() -> dict[str, Any]:
     }
 
 
+@router.get("/plans")
+async def plans() -> dict[str, Any]:
+    """Subscription plans for shops (public price list)."""
+    from app.merchants import billing
+    return billing.plans_public()
+
+
+@router.get("/widget/{shop_id}")
+async def widget_info(shop_id: str) -> dict[str, Any]:
+    """What the shop's widget shows before the first message: name, size of the catalog and its main categories."""
+    from app.merchants import registry
+
+    def _info() -> dict[str, Any]:
+        shop = registry.get_shop(shop_id)
+        if shop["status"] != "active":
+            raise HTTPException(404, "Магазин не найден")
+        with db.connect() as conn:
+            cats = conn.execute("SELECT category, COUNT(*) c FROM offers WHERE shop_id=? AND COALESCE(category,'')<>'' "
+                                "GROUP BY category ORDER BY c DESC LIMIT 6", (shop_id,)).fetchall()
+            n = conn.execute("SELECT COUNT(*) FROM offers WHERE shop_id=?", (shop_id,)).fetchone()[0]
+        return {"shop_id": shop_id, "name": shop["name"], "offers": n, "categories": [r["category"] for r in cats],
+                "demo_payment": shop["payment_mode"] == "simulator"}
+    try:
+        return await run_in_threadpool(_info)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(404, "Магазин не найден") from e
+
+
 @router.get("/economy")
 async def economy() -> dict[str, Any]:
     """Measured savings: YooKassa MCP requests (counters) and agent tokens (bench/token_economy.py)."""

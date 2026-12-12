@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     # Allow connecting shops in clearly-labelled SIMULATOR payment mode
     allow_simulator: bool = Field(default=True, alias="PRILAVOK_ALLOW_SIMULATOR")
 
+    # Buyer sign-in (OAuth 2.1 + PKCE). Unset → the button is not shown. Only the account id, name and avatar are read.
+    # VK ID: id.vk.ru → «Веб-сайт», redirect {PRILAVOK_PUBLIC_URL}/auth/vk/callback. Yandex ID: oauth.yandex.ru,
+    # Callback URI {PRILAVOK_PUBLIC_URL}/auth/yandex/callback, access «login:info» + «login:avatar».
+    vk_client_id: str = Field(default="", alias="VK_ID_CLIENT_ID")
+    vk_client_secret: str = Field(default="", alias="VK_ID_CLIENT_SECRET")
+    yandex_client_id: str = Field(default="", alias="YANDEX_CLIENT_ID")
+    yandex_client_secret: str = Field(default="", alias="YANDEX_CLIENT_SECRET")
+
     # YooKassa MCP
     yookassa_mcp_url: str = Field(default="https://mcp.yookassa.ru", alias="YOOKASSA_MCP_URL")
     yookassa_api_url: str = Field(default="https://api.yookassa.ru/v3", alias="YOOKASSA_API_URL")
@@ -46,6 +54,10 @@ class Settings(BaseSettings):
     # Telegram bot (notifications, shopping in chat, Mini App)
     telegram_bot_token: str = Field(default="", alias="TELEGRAM_BOT_TOKEN")
     telegram_bot_name: str = Field(default="counterru_bot", alias="TELEGRAM_BOT_NAME")
+    # "support": the bot only takes questions and forwards them to TELEGRAM_SUPPORT_CHATS (reply there → answer to the user).
+    # "shop": the old shopping-in-chat mode. Order notifications work in both.
+    telegram_mode: str = Field(default="support", alias="TELEGRAM_MODE")
+    telegram_support_chats: str = Field(default="579441271,982021218", alias="TELEGRAM_SUPPORT_CHATS")
 
     # LLM (buyer agent)
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")

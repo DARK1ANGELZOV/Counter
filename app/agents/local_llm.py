@@ -20,7 +20,8 @@ from app.mcp import tools
 TOOL_RESULT_LIMIT = 4000
 # On CPU the prompt is the cost: a small model gets the tools a buyer journey needs, not all of them.
 LOCAL_TOOLS = ("find_offers", "compare_offers", "quote_delivery", "checkout", "payment_init", "payment_finish",
-               "order_status", "explain_payment_failure", "watch_price", "plan_basket")
+               "order_status", "explain_payment_failure", "watch_price", "plan_basket", "pc_build", "pc_check", "pick_by_specs",
+               "buying_guide")
 # Short descriptions for the small model (full ones go to Claude and MCP clients): fewer prompt tokens = faster on CPU
 LOCAL_DESC = {
     "find_offers": "Поиск товаров во всех магазинах. query — что ищем; max_price — бюджет; near — город/район покупателя.",
@@ -32,6 +33,10 @@ LOCAL_DESC = {
     "order_status": "Состояние заказа.",
     "explain_payment_failure": "Почему не прошла оплата и что делать.",
     "watch_price": "Поручение: сообщить и подготовить заказ, когда цена станет не выше max_price.",
+    "pc_build": "Собрать совместимый компьютер: budget, purpose games|work|office|universal. Проверки совместимости и итог из данных магазинов.",
+    "pc_check": "Совместимы ли комплектующие: text — названия словами покупателя.",
+    "pick_by_specs": "Лучший товар по характеристике: query — тип товара, criterion — «мощность», «вес», «время работы», «шум».",
+    "buying_guide": "Как выбрать товар: topic. Общие принципы, не данные о товарах.",
     "plan_basket": "Комплект из нескольких РАЗНЫХ товаров: items [{query, quantity}], budget. Считает, в каких магазинах что брать, чтобы итог с доставкой был минимальным.",
 }
 OFFER_KEYS = ("shop_id", "shop_name", "offer_id", "name", "price", "oldprice", "discount_pct", "availability",

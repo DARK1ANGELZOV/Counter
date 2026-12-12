@@ -1,0 +1,46 @@
+# Continuous deployment: every push to main (and a manual run) → the CI checks → the release goes to the server.
+# The runner has no shell on the server: the deploy key may only run `deploy <sha>` / `status` (deploy/cd/).
+# On the server the same checks run again in the release dir; if /readyz is not green in 60 s, the old code returns.
+# Secrets: DEPLOY_SSH_KEY (private key), DEPLOY_HOST, DEPLOY_KNOWN_HOSTS (`ssh-keyscan -t ed25519 <host>`). See docs/DEPLOY.md.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://counter.techgems.ru
+    steps:
+      - uses: actions/checkout@v4
+      - name: deploy key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$KEY" || { echo "::error::secret DEPLOY_SSH_KEY is not set (docs/DEPLOY.md)"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: release → server (checks, backup, switch, /readyz, rollback on failure)
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          tar czf - --exclude-from=.deployignore . |
+            ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+              "deployer@$HOST" "deploy $GITHUB_SHA"
+      - name: public smoke check
+        run: |
+          curl -fsS https://counter.techgems.ru/readyz
+          curl -fsS -o /dev/null https://counter.techgems.ru/

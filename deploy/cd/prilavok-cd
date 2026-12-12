@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Continuous deployment entry point. Installed by deploy/cd/install-cd.sh as /usr/local/sbin/prilavok-cd (root:root 755).
+# Runs as root through one sudo rule; reached only by the `deployer` SSH key (deploy/cd/prilavok-cd-ssh).
+#
+#   prilavok-cd deploy <git-sha>   release .tar.gz on stdin → checks → backup → switch → /readyz, or rollback
+#   prilavok-cd status             /readyz and the tail of the last deploy log
+#
+# Trust boundary: the release comes from a push to GitHub, so nothing from it runs as root. The deploy logic is the
+# root-owned copy /usr/local/lib/prilavok-cd/remote_deploy.sh (updated only by an admin re-running install-cd.sh),
+# ruff/mypy/pytest of the release run as the service user, dependencies install from wheels only.
+set -euo pipefail
+umask 022
+APP=/opt/prilavok
+RELEASES=/opt/prilavok-releases
+LOGS=/var/log/prilavok-cd
+LIB=/usr/local/lib/prilavok-cd
+MAX_BYTES=$((300 * 1024 * 1024))
+
+mode="${1:-}"; sha="${2:-}"
+mkdir -p "$LOGS"; chmod 750 "$LOGS"
+
+case "$mode" in
+  status)
+    curl -fsS http://127.0.0.1:18990/readyz || echo "readyz: not ready"
+    echo
+    last="$(ls -1t "$LOGS"/*.log 2>/dev/null | head -n 1 || true)"
+    [ -n "$last" ] && { echo "== $(basename "$last")"; tail -n 25 "$last"; }
+    exit 0 ;;
+  deploy) ;;
+  *) echo "usage: prilavok-cd deploy <sha> | status" >&2; exit 2 ;;
+esac
+[[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || { echo "bad commit sha" >&2; exit 2; }
+
+exec 9>/run/prilavok-cd.lock
+flock -n 9 || { echo "another deploy is running" >&2; exit 75; }
+
+REL="$(date -u +%Y%m%dT%H%M%SZ)-${sha:0:12}"
+STAGE="$RELEASES/$REL"
+LOG="$LOGS/$REL.log"
+mkdir -p "$STAGE"
+exec > >(tee -a "$LOG") 2>&1
+echo "==> CD release $REL"
+
+# the archive: size-capped; GNU tar drops leading '/' and refuses '..' members; links are not allowed at all
+head -c "$MAX_BYTES" | tar xzf - --no-same-owner --no-same-permissions -C "$STAGE"
+if [ -n "$(find "$STAGE" -type l -print -quit)" ] || [ -n "$(find "$STAGE" ! -type f ! -type d -print -quit)" ]; then
+  echo "release contains links or special files: refused" >&2; rm -rf "$STAGE"; exit 1
+fi
+for need in app/main.py requirements.lock; do
+  [ -f "$STAGE/$need" ] || { echo "release has no $need: refused" >&2; rm -rf "$STAGE"; exit 1; }
+done
+echo "$sha" > "$STAGE/REVISION"
+
+CHECKS_AS=prilavok bash "$LIB/remote_deploy.sh" "$STAGE" "$APP" "$REL"
+ls -1t "$LOGS"/*.log | tail -n +31 | xargs -r rm -f   # keep 30 logs

@@ -36,21 +36,26 @@ function validate1() {
   return true;
 }
 const mode = () => $("input[name=mode]:checked").value;
-function validate2() { if (mode() === "yookassa_mcp" && $("#f_token").value.trim().length < 8) return err($("#f_token"), "Вставьте MCP-токен ЮKassa"); return true; }
+function validate2() {
+  if (mode() === "yookassa_mcp" && $("#f_token").value.trim().length < 8) return err($("#f_token"), "Вставьте MCP-токен ЮKassa");
+  if (mode() === "yookassa_api" && !/^\d{3,}$/.test($("#f_k_id").value.trim())) return err($("#f_k_id"), "shopId — это число из кабинета ЮKassa");
+  if (mode() === "yookassa_api" && !/^(test|live)_\S{8,}$/.test($("#f_k_secret").value.trim())) return err($("#f_k_secret"), "Секретный ключ начинается с test_ или live_");
+  return true;
+}
 function renderSummary() {
   const tok = $("#f_token").value.trim();
   $("#summary").innerHTML = `<dl class="sumry" style="display:contents">
     <dt>Магазин</dt><dd>${esc($("#f_name").value.trim())}</dd>
     <dt>Фид</dt><dd>${esc($("#f_feed").value.trim())}</dd>
     <dt>Самовывоз</dt><dd>${esc($("#f_pickup").value.trim() || "не указан")}</dd>
-    <dt>Оплата</dt><dd>${mode() === "simulator" ? `<span class="badge b-sim">Симулятор, без денег</span>` : `ЮKassa MCP · токен …${esc(tok.slice(-4))}`}</dd>
-    <dt>Что проверим</dt><dd>фид доступен → разобран → товары есть → MCP отвечает (tools/list) → нужные инструменты есть → каталог импортирован</dd></dl>`;
+    <dt>Оплата</dt><dd>${mode() === "simulator" ? `<span class="badge b-sim">Симулятор, без денег</span>` : mode() === "yookassa_api" ? `API ЮKassa · shopId ${esc($("#f_k_id").value.trim())}` : `ЮKassa MCP · токен …${esc(tok.slice(-4))}`}</dd>
+    <dt>Что проверим</dt><dd>${mode() === "yookassa_api" ? "фид доступен → разобран → товары есть → ключ API принят (GET /me) → каталог импортирован" : "фид доступен → разобран → товары есть → MCP отвечает (tools/list) → нужные инструменты есть → каталог импортирован"}</dd></dl>`;
 }
 document.addEventListener("click", (e) => {
   const nx = e.target.closest("[data-next]"); if (nx) go(Number(nx.dataset.next));
   const fd = e.target.closest("[data-feed]"); if (fd) { $("#f_feed").value = fd.dataset.feed; if (!$("#f_name").value) $("#f_name").focus(); }
 });
-$$("input[name=mode]").forEach((r) => r.addEventListener("change", () => ($("#mcpFields").hidden = mode() !== "yookassa_mcp")));
+$$("input[name=mode]").forEach((r) => r.addEventListener("change", () => { $("#mcpFields").hidden = mode() !== "yookassa_mcp"; $("#apiFields").hidden = mode() !== "yookassa_api"; }));
 
 function checklist(list) {
   return `<ul class="chk">${list.map((c) => `<li class="${c.ok ? "" : "bad"}"><span class="ic">${ic(c.ok ? "check" : "x")}</span><span>${esc(c.check)}</span><span class="ms">${c.ms != null ? ms(c.ms) : ""}</span>${c.detail || c.error ? `<span class="d">${esc(c.detail || c.error)}</span>` : ""}</li>`).join("")}</ul>`;
@@ -61,9 +66,10 @@ $("#connectBtn").onclick = async () => {
   $("#connectOut").innerHTML = `<div class="skel" style="height:140px;margin-top:16px"></div>`;
   const body = { name: $("#f_name").value.trim(), feed_url: $("#f_feed").value.trim(), payment_mode: mode(),
     pickup_address: $("#f_pickup").value.trim() || null,
-    receipts: mode() === "yookassa_mcp" && $("#f_receipts").checked, tax_system_code: Number($("#f_tax").value), vat_code: Number($("#f_vat").value) };
+    receipts: mode() !== "simulator" && $("#f_receipts").checked, tax_system_code: Number($("#f_tax").value), vat_code: Number($("#f_vat").value) };
   if (mode() === "yookassa_mcp") Object.assign(body, { mcp_token: $("#f_token").value.trim(), gateway_id: $("#f_gw").value.trim() || null,
     api_shop_id: $("#f_api_id").value.trim() || null, api_secret: $("#f_api_secret").value.trim() || null });
+  if (mode() === "yookassa_api") Object.assign(body, { api_shop_id: $("#f_k_id").value.trim(), api_secret: $("#f_k_secret").value.trim() });
   const t0 = performance.now();
   let r;
   try { r = await adminApi("/api/admin/shops", body); } catch (e2) { r = { ok: false, error: { message: e2.message } }; }
@@ -113,7 +119,7 @@ document.addEventListener("click", async (e) => {
 });
 function shopCard(s, m) {
   const st = s.import_stats || {}; const cov = st.coverage || {};
-  const sim = s.payment_mode !== "yookassa_mcp";
+  const sim = s.payment_mode === "simulator";
   const rejected = Object.entries(st.rejected || {});
   const rules = (list) => (list && list.length ? list.map((o) => `${Number(o.cost) ? rub(o.cost) : "бесплатно"}${o.days ? ", " + esc(o.days) + " дн." : ""}`).join(" · ") : "нет в фиде");
   return `<article class="card shop">
@@ -142,6 +148,7 @@ function shopCard(s, m) {
     <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Шаги подключения</summary>${checklist(s.checks || [])}</details>
     <div class="acts"><button class="btn btn-ai btn-sm" data-verify="${esc(s.shop_id)}">Проверить изоляцию и тестовый платёж</button>
       <button class="btn btn-s btn-sm" data-reimport="${esc(s.shop_id)}">Обновить каталог из фида</button>
+      <a class="btn btn-s btn-sm" href="/shop" title="Заказы, возвраты, виджет для сайта, качество фида">Кабинет и виджет</a>
       <button class="btn btn-g btn-sm" data-disable="${esc(s.shop_id)}">Отключить</button></div>
     <div data-vout="${esc(s.shop_id)}"></div>
   </article>`;

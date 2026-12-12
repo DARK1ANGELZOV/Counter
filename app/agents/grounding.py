@@ -13,14 +13,14 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-# 9 990 ₽ · 9990 · 9 990,50 · 12980.00 · 1–2 (days are below the floor and ignored)
-_NUM = re.compile(r"(?<![\w.,])(\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d])")
+# 9 990 ₽ · 9990 · 9 990,50 · 12980.00 · 1–2 (days are below the floor and ignored) · 9,990 ₽ (English replies)
+_NUM = re.compile(r"(?<![\w.,])(\d{1,3}(?:[   ,]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d])")
 FLOOR = Decimal("100")  # small numbers (days, quantities, ratings, percents) are not price claims
 
 
 def _norm(int_part: str, frac: str | None) -> Decimal | None:
     try:
-        v = Decimal(re.sub(r"[   ]", "", int_part) + ("." + frac if frac else ""))
+        v = Decimal(re.sub(r"[   ,]", "", int_part) + ("." + frac if frac else ""))
     except InvalidOperation:
         return None
     return v.quantize(Decimal("0.01"))
