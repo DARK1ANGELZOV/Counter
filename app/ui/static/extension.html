@@ -76,7 +76,7 @@ section{margin-bottom:28px}
   </section>
 </main>
 <footer data-eco></footer>
-<script src="/static/common.js?v=pay2"></script>
+<script src="/static/common.js?v=pay3"></script>
 <script>
 fetch("/static/prilavok-extension.json").then((r) => r.ok ? r.json() : null).then((m) => {
   if (m) document.getElementById("ver").textContent = `Версия ${m.version} · ${m.size_kb} КБ · собрано ${new Date(m.built_at * 1000).toLocaleString("ru-RU")} · SHA-256 ${m.sha256.slice(0, 16)}…`;

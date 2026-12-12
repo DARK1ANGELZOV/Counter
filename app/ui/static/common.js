@@ -34,7 +34,7 @@ function renderEco() {
   el.className = "eco";
   el.innerHTML = `<div class="eco-in">
       <div class="eco-brand"><a class="eco-logo" href="/"><i>П</i>Прилавок</a><span class="eco-sep" aria-hidden="true"></span>
-        <span class="eco-award">${ic("trophy", "eco-cup")}Победители <b>хакатона ЮKassa</b></span></div>
+        <span class="eco-award">${ic("trophy", "eco-cup")}<span>Победители <b>хакатона ЮKassa</b></span></span></div>
       <h2>Агентная коммерция <span>для магазинов на ЮKassa</span></h2>
       <p>ИИ-помощники находят товары в каталогах магазинов, а оплата идёт через ЮKassa самого магазина по MCP. Сумму фиксирует магазин, ИИ не может её изменить.</p></div>
     <div class="eco-b">
