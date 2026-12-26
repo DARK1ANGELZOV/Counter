@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path[:0] = ["lib", str(Path(__file__).resolve().parents[2])]
+import os
 import pickle
 import time
 from collections import Counter, defaultdict
@@ -12,13 +13,11 @@ import numpy as np
 
 from app.recs import covisit
 
-D = pickle.load(open("d.pkl", "rb"))
+D = pickle.load(open(os.environ.get("RECS_DATA", "d.pkl"), "rb"))
 N = D["n"]
 CAT = D["cat"]
 BR = D["brand"]
 H = D["hist"]
-TW = (1.0, 3.0, 5.0)
-DAY = 86400
 
 
 class Stats:
@@ -26,7 +25,6 @@ class Stats:
 
     def __init__(s, T):
         s.T = T
-        ct = defaultdict(lambda: defaultdict(float))
         cb = Counter()
         price = {}
         s.users = []
@@ -40,20 +38,13 @@ class Stats:
                 best[i] = (t, max(w, b[1] if b else 0))
             it = list(best.items())[-40:]
             s.users.append([i for i, _ in it])
-            for a in range(len(it)):
-                for b in range(a + 1, len(it)):
-                    (i, (ti, wi)), (j, (tj, wj)) = it[a], it[b]
-                    if tj - ti <= 14 * DAY and CAT[i] != CAT[j]:
-                        ct[CAT[i]][CAT[j]] += TW[wj]
-                        ct[CAT[j]][CAT[i]] += TW[wi]
             for c in {CAT[i] for i, _ in it}:
                 cb[c] += 1
         s.pop, s.cv = covisit.build([[(t, i, w) for t, i, w, _ in h] for h in past], T)
         s.price = price
         s.top = [i for i, _ in sorted(s.pop.items(), key=lambda x: -x[1])]
         s.cb = cb
-        tot = sum(cb.values())
-        s.ct = {a: {b: v / (cb[a] + 15) * (tot / (cb[b] + 50)) ** 0.3 for b, v in r.items()} for a, r in ct.items()}
+        s.ct = covisit.type_links([[(t, i, w) for t, i, w, _ in h] for h in past], lambda i: CAT[i])
         s.bycat = defaultdict(list)
         for i in s.top:
             s.bycat[CAT[i]].append(i)

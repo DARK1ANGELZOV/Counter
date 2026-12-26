@@ -489,7 +489,7 @@ async function renderRecs() {
 }
 async function productRecs(o) {
   if (!recsOn()) return;
-  let r; try { r = await fetchRecs({ focus: { shop_id: o.shop_id, offer_id: String(o.offer_id) }, limit: 10 }); } catch (e) { return; }
+  let r; try { r = await fetchRecs({ focus: { shop_id: o.shop_id, offer_id: String(o.offer_id) }, limit: 12 }); } catch (e) { return; }
   const box = $("#productRecs"); if (!box || !r.for_you.length) return;
   box.innerHTML = recShelf("К этому товару", r.for_you, "product") + `<p class="rs-law">${REC_NOTICE}</p>`; box.hidden = false;
   track("rec_shown", { place: "product", for_you: r.for_you.length });

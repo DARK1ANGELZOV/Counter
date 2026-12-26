@@ -102,6 +102,13 @@ def kinds_in(query: str) -> dict[str, float]:
     return out
 
 
-def kind_of(text: str) -> str | None:
-    t = (text or "").lower()
+def _match(t: str) -> str | None:
     return next((k for k, v in KINDS.items() if re.search(v.rx, t)), None)
+
+
+def kind_of(text: str) -> str | None:
+    """«Чехол для наушников» is not headphones: what the thing is stands before «для», the rest only makes it more precise."""
+    t = (text or "").lower()
+    head = _match(re.split(r"\s(?:для|к|под)\s", t, maxsplit=1)[0])
+    whole = _match(t)
+    return whole if head and whole and KINDS[whole].group == KINDS[head].group else head

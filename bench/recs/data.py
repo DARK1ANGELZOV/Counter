@@ -1,4 +1,6 @@
-"""Prepare the time split: el.parquet → d.pkl (run from the data folder, see README.md)."""
+"""Prepare the time split: el.parquet → d.pkl (run from the data folder, see README.md).
+
+`python data.py second.csv.gz d2.pkl 2019-10-25` prepares another shop: only a test part, statistics come from before that day."""
 
 import sys
 
@@ -10,16 +12,18 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
-d = pd.read_parquet("el.parquet").dropna(subset=["user_session"])
+SECOND = sys.argv[1:]
+d = (pd.read_csv(SECOND[0]) if SECOND else pd.read_parquet("el.parquet")).dropna(subset=["user_session"])
+d = d[d.event_type.isin(["view", "cart", "purchase"])]
 d["ts"] = pd.to_datetime(d.event_time.str[:19]).astype("datetime64[s]").astype("int64")
 d["w"] = d.event_type.map({"view": 0, "cart": 1, "purchase": 2}).astype(int)
 d["price"] = d.price.astype(float)
 d = d.drop_duplicates(["ts", "w", "product_id", "user_id"]).sort_values(["user_id", "ts", "w"], kind="stable")
-d["cat"] = d.category_code.fillna("id:" + d.category_id.str[-6:])
+d["cat"] = d.category_code.fillna("id:" + d.category_id.astype(str).str[-6:])
 items = {p: i for i, p in enumerate(d.product_id.unique())}
 d["i"] = d.product_id.map(items)
 T1 = int(pd.Timestamp("2021-01-01").timestamp())
-T2 = int(pd.Timestamp("2021-02-01").timestamp())
+T2 = int(pd.Timestamp(SECOND[2] if SECOND else "2021-02-01").timestamp())
 last = d.groupby("i").last()
 cat = last.cat.reindex(range(len(items))).tolist()
 brand = [b if isinstance(b, str) else None for b in last.brand.reindex(range(len(items)))]
@@ -63,8 +67,8 @@ def queries(lo, hi, buy_only):
 
 
 te = queries(T2, 1 << 40, True)
-tr = [q + (c,) for c in range(4) for q in queries(T1, T2, False)]
-pickle.dump(dict(n=len(items), cat=cat, brand=brand, hist=dict(hist), T1=T1, T2=T2, tr=tr, te=te), open("d.pkl", "wb"))
+tr = [] if SECOND else [q + (c,) for c in range(4) for q in queries(T1, T2, False)]
+pickle.dump(dict(n=len(items), cat=cat, brand=brand, hist=dict(hist), T1=T1, T2=T2, tr=tr, te=te), open(SECOND[1] if SECOND else "d.pkl", "wb"))
 
 
 def seg(q):

@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_name ON events(name, ts);
 CREATE INDEX IF NOT EXISTS events_session ON events(session_id, ts);
+CREATE INDEX IF NOT EXISTS events_buyer ON events(buyer_id, ts);
 CREATE TABLE IF NOT EXISTS experiment_tasks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     participant TEXT NOT NULL,

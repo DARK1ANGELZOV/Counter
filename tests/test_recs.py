@@ -26,9 +26,9 @@ def shop(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
             conn.execute("INSERT INTO shops(shop_id,name,feed_url,payment_mode,status,created_at,pickup_json) VALUES (?,?,?,?,?,?,?)",
                          (f.stem, parsed["name"], "https://x/" + f.name, "simulator", "active", 0, '{"address": "demo"}'))
         importer.import_offers(f.stem, parsed["offers"], parsed["stats"])
-    engine._warm.update(at=0.0, links=None, pop=None)
+    engine._warm.update(at=0.0, links=None, pop={}, cat={}, types={}, busy=False)
     yield Shop()
-    engine._warm.update(at=0.0, links=None, pop=None)
+    engine._warm.update(at=0.0, links=None, pop={}, cat={}, types={}, busy=False)
     get_settings.cache_clear()
 
 
@@ -97,6 +97,19 @@ def test_bought_durable_is_not_offered_again(shop):
     assert "Перфоратор" not in names(r) + names(r, "again") and "бур" in names(r).lower()
 
 
+def test_a_bought_type_returns_when_the_buyer_chooses_it_again(shop):
+    shop.order("Вихрь П-800")
+    assert "Перфоратор" not in names(shop.recs())
+    o = shop.find("Перфоратор Вихрь П-800")
+    from app.recs.catalog import load
+    other = next(p for p in load(None).by_kind["rotary_hammer"] if p.best["available"] == 1 and "П-800" not in p.best["name"])
+    from app.analytics import events as ev
+    ev.track("offer_viewed", buyer_id="web:t", shop_id=other.best["shop_id"], offer_id=other.best["offer_id"], price=other.price)
+    r = shop.recs()
+    assert "Перфоратор" in names(r) and other.best["name"] in names(r, "again")
+    assert o["name"] not in names(r, "again")                 # bought and not opened since
+
+
 def test_returned_and_hidden_products_disappear(shop):
     shop.event("Вихрь П-800")
     first = shop.recs()["for_you"][0]
@@ -137,7 +150,8 @@ def test_pc_parts_fit_the_bought_ones_and_each_other(shop):
 def test_cart_is_not_recommended_back(shop):
     o = shop.find("Звукон Air 3")
     r = shop.recs("web:other", cart=[(o["shop_id"], o["offer_id"])])
-    assert "Наушники" not in names(r) + names(r, "again") and o["name"] not in names(r, "deals")
+    # the product itself never comes back; other models of the type may: people go on comparing (bench/recs/site_check.py)
+    assert o["name"] not in names(r) + names(r, "again") + names(r, "deals")
 
 
 def test_extension_list_is_used_but_not_stored(shop):
@@ -262,3 +276,40 @@ def test_rules_page_has_the_required_text_and_the_owner(monkeypatch):
         get_settings.cache_clear()
     assert page.status_code == 200 and "осуществляется сбор, систематизация и анализ сведений" in page.text
     assert "Иванов И. И. &lt;b&gt;" in page.text and "mailto:law@example.com" in page.text
+
+
+def test_a_type_in_the_cart_is_still_compared(shop):
+    a = shop.event("RTX 4060")
+    r = shop.recs(cart=[(a["shop_id"], a["offer_id"])])
+    assert "RTX 4060" in names(r) and all(o["offer_id"] != a["offer_id"] for o in r["for_you"] + r["again"])
+
+
+def test_goods_outside_the_dictionary_use_the_category_of_the_shop(shop):
+    o = shop.find("RTX 4060")
+    from app import db
+    with db.connect() as conn:
+        for n, (name, cat) in enumerate([("Смартфон Альфа", "Смартфоны"), ("Смартфон Бета", "Смартфоны"), ("Чехол для наушников", "Чехлы")]):
+            conn.execute("INSERT INTO offers(shop_id,offer_id,name,price,currency,available,category,updated_at) VALUES (?,?,?,?,'RUB',1,?,1)",
+                         (o["shop_id"], f"new{n}", name, str(9000 + n), cat))
+    shop.event("Смартфон Альфа")
+    r = shop.recs()
+    assert "Смартфон Бета" in names(r) and "Чехол" not in names(r)
+    from app.recs.taxonomy import kind_of
+    assert kind_of("Чехол для наушников") is None and kind_of("Наушники для спорта") == "hp_sport" and kind_of("Кулер для процессора") == "cool"
+
+
+def test_big_catalog_is_ranked_quickly_and_sees_a_new_price(shop):
+    from app import db
+    o = shop.find("RTX 4060")
+    with db.connect() as conn:
+        conn.executemany("INSERT INTO offers(shop_id,offer_id,name,price,currency,available,category,updated_at) VALUES (?,?,?,?,'RUB',1,?,1)",
+                         [(o["shop_id"], f"b{n}", f"Лампа {n}", str(100 + n % 997), f"Лампы {n % 20}") for n in range(8000)])
+    shop.event("Лампа 21")
+    first = shop.recs()
+    t = time.perf_counter()
+    again = shop.recs()
+    assert time.perf_counter() - t < 1 and [c["offer_id"] for c in first["for_you"]] == [c["offer_id"] for c in again["for_you"]]
+    assert len(again["for_you"]) >= 8 and all(c["name"].startswith("Лампа") for c in again["for_you"])
+    hit = again["for_you"][0]
+    shop.sql("UPDATE offers SET available=0 WHERE offer_id=?", hit["offer_id"])
+    assert hit["offer_id"] not in [c["offer_id"] for c in shop.recs()["for_you"]]
