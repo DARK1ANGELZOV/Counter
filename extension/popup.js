@@ -57,14 +57,31 @@ function addLink(apiBase, r) {
 }
 
 async function renderRecent() {
-  const items = await send({ type: "recent" });
+  const items = await send({ type: "recent" }), s = await send({ type: "settings" });
+  document.getElementById("picksBox").hidden = !(s.enabled && items.length);
   document.getElementById("recent").innerHTML = items.length ? items.map((r) => {
     const [cls, label] = TAG[r.verdict] || ["t-n", "не проверено"];
     return `<li><b>${esc(r.name)}</b><span class="muted small">${esc(r.domain)} · ${rub(r.price)} <span class="tag ${cls}">${label}${r.verdict === "cheaper_in_prilavok" ? " на " + rub(r.saving) : ""}</span></span></li>`;
   }).join("") : `<li class="muted small">Пока пусто.</li>`;
 }
 
+/* Recommendations by the recently viewed products: only on this click, see the note under the button. */
+async function showPicks() {
+  const btn = document.getElementById("picks"), list = document.getElementById("picksList");
+  btn.disabled = true; btn.textContent = "Подбираем…";
+  const r = await send({ type: "picks" });
+  btn.disabled = false; btn.textContent = "Подобрать ещё раз";
+  if (!r || r.error) { list.innerHTML = `<li class="muted small">${esc(r?.error || "Не получилось подобрать")}</li>`; return; }
+  const why = (o) => o.reason?.name && { similar_ext: "Похоже на: ", goes_with: "Подойдёт к: " }[o.reason.code] ? ({ similar_ext: "Похоже на: ", goes_with: "Подойдёт к: " })[o.reason.code] + o.reason.name : "";
+  list.innerHTML = (r.items || []).map((o) => {
+    const u = new URL(r.apiBase); u.searchParams.set("add", `${o.shop_id}|${o.offer_id}`); u.searchParams.set("from", "ext");
+    return `<li><b>${esc(o.name)}</b><span class="muted small">${rub(o.price)}, ${esc(o.shop_name)}, ${esc(o.availability)}</span>
+      ${why(o) ? `<span class="muted small">${esc(why(o))}</span>` : ""}<a class="small" href="${esc(u.toString())}" target="_blank">Добавить в корзину Прилавка</a></li>`;
+  }).join("") || `<li class="muted small">В магазинах Прилавка пока нет подходящих товаров.</li>`;
+}
+document.getElementById("picks").onclick = showPicks;
+
 document.getElementById("voice").onclick = async () => { await send({ type: "voice" }); window.close(); };
-document.getElementById("clear").onclick = async () => { await send({ type: "clear-recent" }); renderRecent(); };
+document.getElementById("clear").onclick = async () => { await send({ type: "clear-recent" }); document.getElementById("picksList").innerHTML = ""; renderRecent(); };
 renderNow();
 renderRecent();

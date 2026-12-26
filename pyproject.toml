@@ -14,6 +14,7 @@ ignore = ["S101", "S608", "E501", "B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "B"]
 "bench/*" = ["S", "B007", "E702", "B023"]
+"bench/recs/*" = ["S", "B", "E402", "E741"]   # numeric research scripts
 
 [tool.mypy]
 python_version = "3.12"

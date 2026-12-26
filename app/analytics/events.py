@@ -15,6 +15,8 @@ CLIENT_EVENTS = {
     "csat_submitted", "relevance_rated", "compare_opened", "experiment_task_started",
     "suggestion_clicked", "ext_opened_prilavok", "search_mode_changed",
     "voice_wake", "voice_enabled", "voice_reply_played", "widget_opened",
+    "menu_opened", "dialog_new", "dialog_opened", "login_started", "tg_link_opened", "card_save_consent", "ext_add_to_cart",
+    "reorder", "plan_to_cart", "pc_to_cart", "watch_created", "watch_fired_seen", "rec_shown", "rec_clicked", "rec_cart_added", "rec_hidden",
 }
 # Automated checks (make verify) send "X-Prilavok-Test: 1": their events and sessions are labelled
 # as service traffic and never count in product metrics.

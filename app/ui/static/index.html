@@ -2,14 +2,14 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<script src="/static/i18n.js?v=12"></script>
+<script src="/static/i18n.js?v=13"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>Прилавок — покупки через ИИ-помощника</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <script src="/static/embed.js?v=3"></script>
-<link rel="stylesheet" href="/static/ds.css?v=lang2"><link rel="stylesheet" href="/static/buyer.css?v=pay1">
+<link rel="stylesheet" href="/static/ds.css?v=lang2"><link rel="stylesheet" href="/static/buyer.css?v=recs1">
 </head>
 <body>
 <div id="expBanner" class="exp" hidden></div>
@@ -41,6 +41,7 @@
         </div>
         <img class="hero-pic" src="/static/hero.webp" alt="" width="720" height="629" decoding="async">
       </div>
+      <section class="recs" id="recs" aria-label="Подбор для вас" hidden></section>
       <div class="examples" id="examples"></div>
       <ul class="trust">
         <li><span><b>Цену считает магазин</b>, а не ИИ: сумма фиксируется до оплаты</span></li>
@@ -72,6 +73,8 @@
 <section class="sheet" id="returnSheet" aria-hidden="true" role="dialog" aria-label="Возврат"><div class="sheet-h"><h3>Возврат товара</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="returnBody"></div><div class="sheet-f" id="returnFoot"></div></section>
 <section class="sheet" id="ordersSheet" aria-hidden="true" role="dialog" aria-label="Мои заказы"><div class="sheet-h"><h3>Мои заказы</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b" id="ordersBody"></div></section>
 
+<section class="sheet" id="recsSheet" aria-hidden="true" role="dialog" aria-label="Подбор для вас"><div class="sheet-h"><h3>Подбор для вас</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div><div class="sheet-b"><div class="recs" id="recsBody"></div></div></section>
+
 <section class="sheet acct" id="menuSheet" aria-hidden="true" role="dialog" aria-label="Кабинет покупателя"><div class="sheet-h"><h3>Кабинет покупателя</h3><button class="icon-btn" data-close aria-label="Закрыть"><i data-ic="x"></i></button></div>
   <div class="sheet-b menu">
     <div class="acct-id" id="acctId"><span class="ava"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6"/></svg></span>
@@ -84,6 +87,7 @@
     </div>
     <nav class="menu-links" aria-label="Покупки">
       <button type="button" data-menu="orders"><i data-ic="box"></i>Мои заказы</button>
+      <button type="button" data-menu="recs"><i data-ic="basket"></i>Подбор для вас</button>
       <button type="button" data-menu="watches"><i data-ic="watch"></i>Поручения «купи, когда подешевеет»</button>
       <button type="button" data-menu="cards"><i data-ic="card"></i>Сохранённые карты</button>
       <button type="button" data-menu="tg"><i data-ic="bell"></i>Статусы заказов в Telegram</button>
@@ -99,6 +103,10 @@
       <div class="modesw" id="modeSw" hidden role="radiogroup" aria-label="Режим поиска">
         <button type="button" data-m="ai" role="radio">ИИ-помощник</button><button type="button" data-m="fast" role="radio">Быстрый поиск</button>
         <span class="muted small" id="modeHint"></span>
+      </div>
+      <div class="voicerow">
+        <button type="button" class="vbtn" id="recsBtn" aria-pressed="true">Подбор для вас</button>
+        <span class="muted small">Рекомендации по вашим просмотрам, корзине, поискам и заказам в Прилавке. <a href="/privacy#recs">Как это работает</a></span>
       </div>
       <div class="voicerow" id="voiceRow" hidden>
         <button type="button" class="vbtn" id="wakeBtn" aria-pressed="false">Слушать «Енот»</button>
@@ -123,5 +131,5 @@
   <div class="sheet-b"><p class="muted small">Город, район или улица. Мы покажем расстояние до точек самовывоза магазинов. Хранится только в этом браузере; на карту (OpenStreetMap) уходит только название места.</p>
   <input class="input" id="placeInput" placeholder="Например: Уфа, Сипайлово" maxlength="120">
   <div class="row" style="margin-top:10px;justify-content:flex-start;gap:8px"><button class="btn btn-p" id="placeSave">Сохранить</button><button class="btn btn-g" id="placeClear">Не учитывать район</button></div></div></section>
-<script src="/static/common.js?v=pay3"></script><script src="/static/buyer.js?v=pay1"></script><script src="/static/voice.js"></script>
+<script src="/static/common.js?v=pay3"></script><script src="/static/buyer.js?v=recs1"></script><script src="/static/voice.js"></script>
 </body></html>

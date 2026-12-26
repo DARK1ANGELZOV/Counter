@@ -94,7 +94,7 @@ async function boot() {
   const offers = S.shops.reduce((a, s) => a + (s.offers || 0), 0);
   $("#coverage").textContent = `Сейчас подключено: ${plural(S.shops.length, "магазин", "магазина", "магазинов")}, ${plural(offers, "товар", "товара", "товаров")}.` +
     (S.aiAvailable ? "" : " ИИ-модель пока не подключена — работает прямой поиск по каталогам, без ИИ.");
-  renderSuggestions();
+  renderSuggestions(); refreshRecs(0);
   window.postMessage({ source: "prilavok-page", type: "hello" }, location.origin);
   window.initVoice?.(st.voice?.available);
   if (S.exp) showExp();
@@ -424,7 +424,7 @@ window.addEventListener("message", (e) => {
   if (e.source !== window || e.origin !== location.origin || e.data?.source !== "prilavok-ext" || e.data.type !== "recent") return;
   S.ext = { enabled: !!e.data.enabled, items: (Array.isArray(e.data.items) ? e.data.items : [])
     .filter((i) => i && typeof i.name === "string" && Number(i.price) > 0).slice(0, 6) };
-  renderSuggestions();
+  renderSuggestions(); refreshRecs();
 });
 function renderSuggestions() {
   // No suggestions from the buyer's own past searches (the user asked for it): fixed example requests instead,
@@ -440,6 +440,74 @@ function renderSuggestions() {
   $("#examples").innerHTML = parts.join("");
   $("#msg").placeholder = S.widget?.categories?.[0] ? `Что ищете? Например: ${S.widget.categories[0].toLowerCase()}` : "Например: перфоратор для бетона до 10 000 ₽ с самовывозом";
 }
+/* ---------------- «Подбор для вас»: ranked on the server from this buyer's own history (app/recs) */
+const RECS_KEY = "prilavok_recs", RECS_EXT_KEY = "prilavok_recs_ext";   // "off" → no recommendations; "1" → the extension list may be used
+const recsOn = () => localStorage.getItem(RECS_KEY) !== "off";
+const REASON = {
+  similar: "Похоже на", similar_ext: "Похоже на то, что вы смотрели на другом сайте:", again: "Вы уже покупали:", goes_with: "Подойдёт к:",
+  goes_with_search: "Пригодится, раз вы искали:", search: "Вы искали:", together: "Часто берут вместе с:", seen_view: "Вы недавно смотрели",
+  seen_cart: "Вы добавляли в корзину", seen_ext: "Вы смотрели на другом сайте", discount: "Скидка магазина",
+};
+function recCard(o, i, place) {
+  const r = o.reason || {}, fall = o.cheaper_by || 0;
+  return `<article class="rc" data-rec="${esc(offerKey(o))}" data-place="${place}" data-pos="${i}" data-code="${esc(r.code)}" tabindex="0">
+    <button type="button" class="rc-x" data-rec-hide aria-label="Не интересно" title="Не интересно">${ic("x")}</button>
+    <p class="rc-why"><span>${esc(REASON[r.code] || "")}</span>${r.name ? ` <span data-noi18n>${esc(coreName(r.name))}</span>` : ""}</p>
+    <b class="rc-nm" data-noi18n>${esc(o.name)}</b>
+    <div class="rc-pr"><span class="price num">${rub(o.price)}</span>${o.oldprice ? ` <span class="old num">${rub(o.oldprice)}</span>` : ""}</div>
+    ${fall ? `<span class="badge b-ok">${`подешевел на ${rub(fall)}`}</span>` : r.cheaper ? `<span class="badge b-ok">${`дешевле на ${rub(r.cheaper)}`}</span>` : ""}
+    <span class="rc-shop"><span data-noi18n>${esc(o.shop_name)}</span>, <span>${esc(shortAvail(o.availability))}</span></span>
+    <button type="button" class="btn btn-s btn-sm" data-rec-add>В корзину</button></article>`;
+}
+const recShelf = (title, list, place) => !list.length ? "" : `<div class="rs"><h2 class="rs-h">${title}</h2><div class="rs-row">${list.map((o, i) => recCard(o, i, place)).join("")}</div></div>`;
+async function fetchRecs(extra = {}) {
+  const useExt = localStorage.getItem(RECS_EXT_KEY) === "1";   // only name, price and time; the site's name never leaves the browser
+  const ext = useExt ? (S.ext?.items || []).filter((x) => String(x.name).length >= 3).map((x) => ({ name: String(x.name).slice(0, 300), price: Number(x.price), ts: Math.max(0, Number(x.ts) / 1000 || 0) })) : [];
+  const res = await api(`/api/recs/${S.sid}`, { method: "POST", body: JSON.stringify({ ext, cart: S.cart.slice(0, 50).map((c) => ({ shop_id: c.shop_id, offer_id: String(c.offer_id) })), ...extra }) });
+  const all = [...res.again, ...res.for_you, ...res.deals], keys = new Set(all.map(offerKey));
+  S.recs = [...all, ...(S.recs || []).filter((o) => !keys.has(offerKey(o)))].slice(0, 60);
+  return res;
+}
+let recsTimer = 0, recsSeen = "";
+function refreshRecs(ms = 900) { clearTimeout(recsTimer); recsTimer = setTimeout(renderRecs, ms); }
+async function renderRecs() {
+  const boxes = [$("#recs"), $("#recsBody")]; $("#recsBtn")?.setAttribute("aria-pressed", String(recsOn()));
+  if (!recsOn()) { boxes.forEach((b) => { b.innerHTML = ""; }); boxes[0].hidden = true; $("#recsBody").innerHTML = `<p class="muted">Подбор выключен. Включить его можно в настройках кабинета.</p>`; return; }
+  let r; try { r = await fetchRecs(); } catch (e) { return; }      // the shelf is a bonus: a failure must not disturb shopping
+  const offer = S.ext?.items?.length && localStorage.getItem(RECS_EXT_KEY) !== "1"
+    ? `<div class="rs-ext"><p><b>Учесть товары, которые вы смотрели на других сайтах?</b> <span>Названия, цены и время просмотра уйдут на сервер Прилавка только для подбора и там не сохранятся.</span></p><button type="button" class="btn btn-s btn-sm" data-recs-ext>Учесть просмотры</button></div>` : "";
+  // a few cards make one shelf instead of two almost empty ones
+  const personal = (place) => r.again.length + r.for_you.length <= 5 ? recShelf("Подбор для вас", [...r.again, ...r.for_you], place + ":mixed")
+    : recShelf("Вернуться к товару", r.again, place + ":again") + recShelf("Вам может подойти", r.for_you, place + ":for_you");
+  const html = (place) => personal(place) +
+    recShelf("Сейчас со скидкой", r.deals, place + ":deals") + offer;
+  boxes[0].innerHTML = html("home"); boxes[0].hidden = !boxes[0].innerHTML;
+  boxes[1].innerHTML = html("sheet") || `<p class="muted">Пока подбирать не из чего: посмотрите несколько товаров или найдите что-нибудь.</p>`;
+  const n = r.again.length + r.for_you.length + r.deals.length, sig = [...r.again, ...r.for_you, ...r.deals].map(offerKey).join();
+  if (n && !$("#home").hidden && sig !== recsSeen) { recsSeen = sig; track("rec_shown", { place: "home", again: r.again.length, for_you: r.for_you.length, deals: r.deals.length }); }
+}
+async function productRecs(o) {
+  if (!recsOn()) return;
+  let r; try { r = await fetchRecs({ focus: { shop_id: o.shop_id, offer_id: String(o.offer_id) }, limit: 6 }); } catch (e) { return; }
+  const box = $("#productRecs"); if (!box || !r.for_you.length) return;
+  box.innerHTML = recShelf("К этому товару", r.for_you, "product"); box.hidden = false;
+  track("rec_shown", { place: "product", for_you: r.for_you.length });
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-recs-ext]")) { localStorage.setItem(RECS_EXT_KEY, "1"); refreshRecs(0); return; }
+  if (e.target.closest("#recsBtn")) { localStorage.setItem(RECS_KEY, recsOn() ? "off" : "on"); refreshRecs(0); return; }
+  const c = e.target.closest("[data-rec]"); if (!c) return;
+  const o = findOffer(c.dataset.rec); if (!o) return;
+  const info = { shop_id: o.shop_id, offer_id: String(o.offer_id), place: c.dataset.place, pos: Number(c.dataset.pos), code: c.dataset.code };
+  if (e.target.closest("[data-rec-hide]")) {
+    try { await api("/api/events", { method: "POST", body: JSON.stringify({ name: "rec_hidden", session_id: S.sid, props: info }) }); } catch (err) { toast("Не удалось скрыть, попробуйте ещё раз", "err"); return; }
+    $$(`[data-rec="${CSS.escape(c.dataset.rec)}"]`).forEach((x) => x.remove()); toast("Больше не покажем этот товар"); refreshRecs(300); return;
+  }
+  if (e.target.closest("[data-rec-add]")) { track("rec_cart_added", info); await addFresh(o.shop_id, o.offer_id); return; }
+  track("rec_clicked", info); openProduct(o);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches?.("[data-rec]")) e.target.click(); });
+
 /* A product seen on another site: deterministic price check (same as the extension), then the usual search. */
 async function checkSeen(name, price, domain) {
   if (S.busy) return;
@@ -513,7 +581,7 @@ function renderResults() {
   $("#convo").appendChild(wrap);
 }
 function findOffer(key) {
-  for (const src of [S.results || [], S.cmp, S.cmpCache, S.cart]) { const o = src.find((x) => offerKey(x) === key); if (o) return o; }
+  for (const src of [S.results || [], S.cmp, S.cmpCache, S.recs || [], S.cart]) { const o = src.find((x) => offerKey(x) === key); if (o) return o; }
   return null;
 }
 document.addEventListener("click", (e) => {
@@ -552,7 +620,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.
 async function openProduct(o) {
   if (!o) return;
   track("offer_viewed", { shop_id: o.shop_id, offer_id: o.offer_id, price: Number(o.price) });
-  rememberLocal(o.name); renderSuggestions();
+  rememberLocal(o.name); renderSuggestions(); refreshRecs();
   const f = o.fulfillment || {};
   $("#productBody").innerHTML = `<div class="pp">
     <div class="muted small">${esc(o.shop_name)}${o.vendor ? " · " + esc(o.vendor) : ""}</div>
@@ -566,7 +634,9 @@ async function openProduct(o) {
     ${Object.keys(o.params || {}).length ? `<dl class="params">${Object.entries(o.params).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
     ${o.untrusted_description ? `<div class="seller"><b>Описание от продавца</b>${esc(o.untrusted_description)}</div>` : ""}
     ${o.url && /^https?:\/\//.test(o.url) ? `<a class="small" href="${esc(o.url)}" target="_blank" rel="noopener nofollow">Страница товара в магазине ↗</a>` : ""}
+    <div class="recs" id="productRecs" hidden></div>
   </div>`;
+  productRecs(o);
   $("#productFoot").innerHTML = (soldOut(o) ? `<button class="btn btn-s btn-block btn-lg" disabled>Нет в наличии в этом магазине</button>` : `<button class="btn btn-p btn-block btn-lg" id="pAdd">В корзину · ${rub(o.price)}</button>`) +
     `<button class="btn btn-g btn-block" id="pWatch" style="margin-top:6px">${ic("watch")} Купить, когда подешевеет</button>`;
   if ($("#pAdd")) $("#pAdd").onclick = () => { addToCart(o); closeSheets(); };
@@ -635,7 +705,7 @@ function addToCart(o) {
   if (ex) ex.quantity = Math.min(10, ex.quantity + 1);
   else S.cart.push({ shop_id: o.shop_id, shop_name: o.shop_name, offer_id: o.offer_id, name: o.name, price: o.price, oldprice: o.oldprice, quantity: 1 });
   saveCart(); delete S.quotes[o.shop_id]; renderCart();
-  track("cart_added", { shop_id: o.shop_id, offer_id: o.offer_id, price: Number(o.price) });
+  track("cart_added", { shop_id: o.shop_id, offer_id: o.offer_id, price: Number(o.price) }); refreshRecs();
   toast("Добавлено в корзину", "ok");
 }
 function groups() {
@@ -1132,6 +1202,7 @@ document.addEventListener("click", (e) => {
   if (m.dataset.menu === "orders") $("#ordersLink").onclick();
   if (m.dataset.menu === "cards") openCards();
   if (m.dataset.menu === "watches") openWatches();
+  if (m.dataset.menu === "recs") { closeSheets(); openSheet("#recsSheet"); renderRecs(); }
   if (m.dataset.menu === "tg") linkTelegram();
   if (m.dataset.menu === "place") openPlace();
   if (m.dataset.menu === "cart") { closeSheets(); openCartView(); }

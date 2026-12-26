@@ -76,6 +76,26 @@
 
   /* ---------------- dictionary: Russian (whitespace collapsed, trimmed) → English */
   var D = {
+    // personal recommendations
+    "Подбор для вас": "Picked for you", "Вернуться к товару": "Pick up where you left off", "Вам может подойти": "You may like", "Сейчас со скидкой": "On sale now",
+    "К этому товару": "Goes with this product", "Похоже на": "Similar to", "Похоже на то, что вы смотрели на другом сайте:": "Similar to what you viewed on another site:",
+    "Вы уже покупали:": "You bought:", "Подойдёт к:": "Goes with:", "Пригодится, раз вы искали:": "Useful, since you searched for:", "Вы искали:": "You searched for:",
+    "Часто берут вместе с:": "Often bought with:", "Вы добавляли в корзину": "You added this to the cart", "Вы смотрели на другом сайте": "You viewed this on another site",
+    "Скидка магазина": "Shop discount", "Не интересно": "Not interested", "Больше не покажем этот товар": "We won't show this product again",
+    "Не удалось скрыть, попробуйте ещё раз": "Could not hide it, please try again", "наличие уточняется": "stock to be confirmed",
+    "Учесть товары, которые вы смотрели на других сайтах?": "Use the products you viewed on other sites?", "Учесть просмотры": "Use my views",
+    "Названия, цены и время просмотра уйдут на сервер Прилавка только для подбора и там не сохранятся.": "Names, prices and viewing times go to the Prilavok server only to make the picks and are not stored there.",
+    "Подбор выключен. Включить его можно в настройках кабинета.": "Recommendations are off. You can turn them on in your account settings.",
+    "Пока подбирать не из чего: посмотрите несколько товаров или найдите что-нибудь.": "Nothing to go on yet: look at a few products or search for something.",
+    "Рекомендации по вашим просмотрам, корзине, поискам и заказам в Прилавке.": "Recommendations based on your views, cart, searches and orders on Prilavok.", "Как это работает": "How it works",
+    // privacy: recommendations
+    "Как работают рекомендации": "How recommendations work",
+    "На сайте применяются рекомендательные технологии: полки «Вернуться к товару», «Вам может подойти» и «К этому товару» собирает программа, а не человек.": "This site uses recommendation technology: the shelves “Pick up where you left off”, “You may like” and “Goes with this product” are assembled by software, not by a person.",
+    "Что учитывается: товары, которые вы открывали и добавляли в корзину в Прилавке, ваши поиски, заказы и возвраты за последние 180 дней, а также нажатия «Не интересно».": "What is used: products you opened and added to the cart on Prilavok, your searches, orders and returns over the last 180 days, and your “Not interested” clicks.",
+    "Как выбирается порядок: модель, обученная на открытой обезличенной истории покупок магазина электроники, сравнивает товары каталога с вашими по типу, цене, марке и сочетаемости. Затем убираются товары не в наличии, уже купленные и несовместимые.": "How the order is chosen: a model trained on an open anonymised purchase history of an electronics store compares catalogue products with yours by type, price, brand and how well they go together. Products that are out of stock, already bought or incompatible are then removed.",
+    "Магазины не могут заплатить за место в подборе.": "Shops cannot pay for a place in the picks.",
+    "Просмотры на других сайтах учитываются, только если вы нажали «Учесть просмотры» на главной или «Подобрать похожее» в расширении. Тогда названия, цены и время просмотра уходят на наш сервер на время расчёта и не сохраняются; адреса и названия сайтов не передаются.": "Views on other sites are used only if you clicked “Use my views” on the home page or “Подобрать похожее” in the extension. Names, prices and viewing times are then sent to our server for the calculation only and are not stored; site addresses and names are not sent.",
+    "Подбор можно выключить в кабинете: Настройки, «Подбор для вас».": "You can turn recommendations off in your account: Settings, “Picked for you”.",
     // header, navigation, common
     "Прилавок": "Prilavok", "П": "P", "Разделы": "Sections", "Покупки": "Shopping", "Видео": "Video", "Для бизнеса": "For business",
     "Мои заказы": "My orders", "Корзина": "Cart", "Кабинет": "Account", "Кабинет покупателя": "Your account",
@@ -325,7 +345,7 @@
     "ИИ-продавец на сайт интернет-магазина: подбирает товары по задаче покупателя, собирает корзину и ведёт к оплате в вашей ЮKassa. Подключение по фиду каталога.": "An AI sales assistant for your online shop: picks products for the customer's task, builds the cart and leads to payment in your YooKassa. Set up from your catalog feed.",
     // privacy
     "Конфиденциальность — Прилавок": "Privacy — Prilavok",
-    "Действует с 11 декабря 2026 года. Касается сайта counter.techgems.ru, Telegram-бота @counterru_bot и расширения для браузера «Прилавок — проверка цены».": "Effective from 11 December 2026. Covers the website counter.techgems.ru, the Telegram bot @counterru_bot and the browser extension “Prilavok — price check”.",
+    "Действует с 26 декабря 2026 года. Касается сайта counter.techgems.ru, Telegram-бота @counterru_bot и расширения для браузера «Прилавок — проверка цены».": "Effective from 26 December 2026. Covers the website counter.techgems.ru, the Telegram bot @counterru_bot and the browser extension “Prilavok — price check”.",
     "Коротко: регистрации нет; что вы ищете и покупаете, хранится за случайным номером сессии в вашем браузере. Данные карты вводятся только на странице ЮKassa магазина, мы их не видим. Расширение ничего не отправляет, пока вы сами не включите проверку цен, и даже тогда передаёт только название, цену и валюту товара.": "In short: there is no sign-up; what you search for and buy is tied to a random session number in your browser. Card details are entered only on the shop's YooKassa page; we never see them. The extension sends nothing until you turn on price checks yourself, and even then it sends only the product's name, price and currency.",
     "Сайт и ИИ-помощник": "Website and AI assistant", "Что": "What", "Зачем": "Why", "Где хранится": "Where it's stored",
     "Случайный номер сессии": "Random session number", "Чтобы помнить ваши диалоги, заказы и корзину без регистрации": "To remember your chats, orders and cart without sign-up",
@@ -350,7 +370,7 @@
     "Когда вы включаете проверку, браузер спрашивает разрешение на чтение страниц сайтов. Без вашего согласия расширение страницы не читает.": "When you turn the check on, the browser asks for permission to read site pages. Without your consent the extension doesn't read pages.",
     "На странице товара расширение читает название товара, цену и валюту — из разметки, которую магазин публикует для поисковиков, или со страницы, если разметки нет.": "On a product page the extension reads the product name, price and currency — from the markup the shop publishes for search engines, or from the page if there is none.",
     "На наш сервер отправляются только название товара, цена и валюта. Адрес страницы, название сайта, содержимое форм, пароли, корзина и данные карты не читаются и не отправляются.": "Only the product name, price and currency are sent to our server. The page address, site name, form contents, passwords, cart and card details are not read or sent.",
-    "Список недавно просмотренных товаров хранится только в вашем браузере. Его можно очистить в настройках расширения. Сайту Прилавка этот список передаётся, только если вы оставили включённой подсказку «Вы недавно смотрели», и только внутри вашего браузера.": "The list of recently viewed products is stored only in your browser. You can clear it in the extension settings. It is passed to the Prilavok site only if you keep the “You recently viewed” suggestion on, and only inside your browser.",
+    "Список недавно просмотренных товаров хранится только в вашем браузере. Его можно очистить в настройках расширения. Сайту Прилавка этот список передаётся, только если вы оставили включённой подсказку «Вы недавно смотрели», и только внутри вашего браузера. На сервер названия, цены и время просмотра уходят, только если вы сами попросите подобрать по ним товары.": "The list of recently viewed products is stored only in your browser. You can clear it in the extension settings. It is passed to the Prilavok site only if you keep the “You recently viewed” suggestion on, and only inside your browser. Names, prices and viewing times go to our server only if you ask for picks based on them.",
     "Можно отключить проверку на отдельных сайтов или выключить её совсем.": "You can turn the check off for specific sites or entirely.",
     "Можно отключить проверку на отдельных сайтах или выключить её совсем.": "You can turn the check off for specific sites or entirely.",
     "Чего расширение не делает": "What the extension doesn't do",
@@ -391,7 +411,7 @@
     "Похожие — честно": "Similar — honestly",
     "Если такой модели нет, не выдаём похожий товар за тот же: показываем, где цена среди похожих.": "If there's no such model, we don't pass off a similar product as the same: we show where the price sits among similar ones.",
     "Приватность": "Privacy",
-    "Отправляем только название, цену и валюту. Адрес страницы и сайт не уходят на сервер. История — только в вашем браузере.": "We send only the name, price and currency. The page address and site never reach the server. History stays in your browser.",
+    "Отправляем только название, цену и валюту, а по кнопке «Подобрать похожее» ещё и время просмотра недавних товаров. Адрес страницы и сайт не уходят на сервер. История — только в вашем браузере.": "We send only the name, price and currency. The page address and site never reach the server. History stays in your browser. The “Подобрать похожее” button also sends when recent products were viewed, for that calculation only.",
     "Как установить (Chrome, Яндекс Браузер, Edge)": "How to install (Chrome, Yandex Browser, Edge)",
     "Скачайте архив и распакуйте его в любую папку.": "Download the archive and unpack it into any folder.", "Откройте страницу расширений:": "Open the extensions page:",
     "(в Яндекс Браузере —": "(in Yandex Browser —", ", в Edge —": ", in Edge —",
@@ -676,6 +696,7 @@
     [/^Дешевле всего: (.+?) в магазине (.+?) за (.+?)(?:, самовывоз (.+?))?\.(?: Ближе всего к вам: (.+?), (.+?)(?:, самовывоз (.+?))?\.)? Сравниваю только магазины, подключённые к Прилавку\.$/, function (m) {
       return "Cheapest: " + m[1] + " at " + m[2] + " for " + m[3] + (m[4] ? ", pickup " + dist(m[4]) : "") + "." + (m[5] ? " Closest to you: " + m[5] + ", " + m[6] + (m[7] ? ", pickup " + dist(m[7]) : "") + "." : "") + " I compare only shops connected to Prilavok."; }],
     [/^самовывоз (в [\d,]+ км|рядом, менее 0,5 км) · (.*)$/, function (m) { return "pickup " + dist(m[1]) + " · " + m[2]; }],
+    [/^(подешевел|дешевле) на (.+)$/, function (m) { return (m[1] === "подешевел" ? "price dropped by " : "cheaper by ") + m[2]; }],
     [/^Корзина · (\d+) · (.+)$/, function (m) { return "Cart · " + m[1] + " · " + m[2]; }],
     [/^В корзину · (.+)$/, function (m) { return "Add to cart · " + m[1]; }],
     [/^Оформить в «(.+)»$/, function (m) { return "Place order at “" + m[1] + "”"; }],

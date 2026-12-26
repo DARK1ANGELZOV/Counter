@@ -50,6 +50,7 @@ LIMITS: dict[str, RateLimiter] = {
         RateLimiter("manual_tool", 180),     # «без ИИ» mode: cards, quotes and checkout call tools directly
         RateLimiter("client_event", 240),    # analytics beacons
         RateLimiter("experiment", 30),
+        RateLimiter("recs", 90),             # personal recommendations: the home page and product cards
         RateLimiter("tg_link", 20),
         RateLimiter("auth", 20),             # VK ID / Yandex ID sign-in starts
     )

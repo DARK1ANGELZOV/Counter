@@ -1,6 +1,6 @@
 "use strict";
-/* Service worker: settings, consent, the local list of recently viewed products and the price-check call.
-   Sent to Prilavok: product name, price and currency only. Page address and site are never sent.
+/* Service worker: settings, consent, the local list of recently viewed products, the price-check and the picks calls.
+   Sent to Prilavok: product name, price and currency; for picks (only on the user's click) also when it was viewed. Page address and site are never sent.
    Recently viewed products stay in this browser (chrome.storage.local). */
 const DEFAULTS = { enabled: false, bridge: true, apiBase: "https://counter.techgems.ru", excluded: [] };
 const RECENT_MAX = 20;
@@ -72,6 +72,22 @@ async function check(product, domain, url, tabId) {
   return { result, apiBase: s.apiBase };
 }
 
+/* «Подобрать похожее» in the popup: names, prices and times of the recent products go to Prilavok once, on the click. */
+async function picks() {
+  const s = await getSettings();
+  if (!s.enabled) return { disabled: true };
+  const items = (await getRecent()).filter((r) => r.currency === "RUB" && r.price > 0 && String(r.name).length >= 3 && !s.excluded.includes(r.domain)).slice(0, 10)
+    .map((r) => ({ name: String(r.name).slice(0, 300), price: Number(r.price), ts: r.ts / 1000 }));
+  if (!items.length) return { items: [], apiBase: s.apiBase };
+  try {
+    const r = await fetch(`${s.apiBase.replace(/\/$/, "")}/api/ext/recs`, { method: "POST",
+      headers: { "Content-Type": "application/json", ...(s.testMode ? { "X-Prilavok-Test": "1" } : {}) }, body: JSON.stringify({ items }) });
+    if (r.status === 429) return { error: "Слишком много запросов подряд, попробуйте через минуту" };
+    if (!r.ok) return { error: `Прилавок недоступен (код ${r.status})` };
+    return { items: (await r.json()).for_you, apiBase: s.apiBase };
+  } catch (e) { return { error: "Нет связи с Прилавком" }; }
+}
+
 // Voice: the microphone works on the Prilavok page (a tab), not inside the extension popup.
 async function openVoice() {
   const s = await getSettings();
@@ -89,6 +105,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (!ownPage(sender)) return reply(null);  // only the extension's own pages may change settings, never a content script
       return reply(await setSettings(msg.patch || {}));
     }
+    if (msg.type === "picks") return reply(ownPage(sender) ? await picks() : null);
     if (msg.type === "recent") return reply(await getRecent());
     if (msg.type === "clear-recent") {
       if (!ownPage(sender)) return reply(null);
