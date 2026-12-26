@@ -219,3 +219,16 @@ def test_api_contract():
         ExtRecsIn(items=[{"name": "Наушники", "price": 1, "domain": "shop.example"}])
     with pytest.raises(ValidationError):
         RecsIn(limit=100)
+
+
+def test_extension_archive_is_built_from_the_sources():
+    """The archive people download is committed: after a change in extension/ run `make extension`."""
+    import zipfile
+    root = FEEDS.parent
+    src = {p.relative_to(root / "extension").as_posix(): p.read_bytes() for p in (root / "extension").rglob("*") if p.is_file()}
+    with zipfile.ZipFile(root / "app/ui/static/prilavok-extension.zip") as z:
+        packed = {n.split("/", 1)[1]: z.read(n) for n in z.namelist()}
+
+    def text(d):      # line endings differ between a Windows checkout and the server
+        return {k: v if k.endswith(".png") else v.replace(b"\r\n", b"\n") for k, v in d.items()}
+    assert text(packed) == text(src)
