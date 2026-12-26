@@ -12,5 +12,3 @@
 ./.pytest_cache
 __pycache__
 *.pyc
-./app/ui/static/prilavok-extension.zip
-./app/ui/static/prilavok-extension.json
