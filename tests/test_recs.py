@@ -232,3 +232,33 @@ def test_extension_archive_is_built_from_the_sources():
     def text(d):      # line endings differ between a Windows checkout and the server
         return {k: v if k.endswith(".png") else v.replace(b"\r\n", b"\n") for k, v in d.items()}
     assert text(packed) == text(src)
+
+
+def test_the_choice_stays_wide_for_the_type_being_chosen(shop):
+    shop.event("RTX 4060")
+    r = shop.recs()["for_you"]
+    from app.recs.taxonomy import kind_of
+    gpus = sum(kind_of(c["name"]) == "gpu" for c in r)
+    assert gpus > 3 and gpus < len(r) <= 10
+
+
+def test_rules_page_has_the_required_text_and_the_owner(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import app
+    static = Path(__file__).resolve().parents[1] / "app/ui/static"
+    notice = "На информационном ресурсе применяются рекомендательные технологии"
+    assert notice in (static / "common.js").read_text(encoding="utf-8")
+    assert all("data-eco" in p.read_text(encoding="utf-8") for p in static.glob("*.html"))
+    assert (static / "buyer.js").read_text(encoding="utf-8").count("${REC_NOTICE}") == 2      # the widget and the chat have no footer
+    monkeypatch.setenv("PRILAVOK_OWNER_NAME", "Иванов И. И. <b>")
+    monkeypatch.setenv("PRILAVOK_OWNER_EMAIL", "law@example.com")
+    get_settings.cache_clear()
+    try:
+        page = TestClient(app).get("/recommendations")
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+    assert page.status_code == 200 and "осуществляется сбор, систематизация и анализ сведений" in page.text
+    assert "Иванов И. И. &lt;b&gt;" in page.text and "mailto:law@example.com" in page.text

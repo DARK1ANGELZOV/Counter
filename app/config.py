@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     telegram_mode: str = Field(default="support", alias="TELEGRAM_MODE")
     telegram_support_chats: str = Field(default="579441271,982021218", alias="TELEGRAM_SUPPORT_CHATS")
 
+    # Who owns the site: surname with initials (or the company name) and an e-mail for legal messages. Shown on /recommendations,
+    # art. 10.2-2 of the Russian law 149-FZ asks for both on a site with recommendations.
+    owner_name: str = Field(default="", alias="PRILAVOK_OWNER_NAME")
+    owner_email: str = Field(default="", alias="PRILAVOK_OWNER_EMAIL")
+
     # LLM (buyer agent)
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
     anthropic_model: str = Field(default="claude-opus-5-5", alias="PRILAVOK_LLM_MODEL")

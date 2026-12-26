@@ -203,3 +203,4 @@ a:hover .pi .pi-a,button:hover .pi .pi-a{transform:translate(.4px,.3px);opacity:
 .lang-btn .cur,.lang-btn .chev{display:none}}
 @media(prefers-reduced-motion:reduce){.lang-menu,.lang-btn .chev{transition:none}}
 html:not([lang=en]) .en-only{display:none}
+.eco .eco-rec{font-size:13px;color:#C9D6E6;max-width:none}.eco .eco-rec a{color:#fff}

@@ -1,9 +1,12 @@
 """HTML pages of the web app and demo feeds (static assets are mounted in app.main)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from html import escape
 
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+
+from app.config import get_settings
 from app.paths import FEEDS, STATIC
 
 router = APIRouter(include_in_schema=False)
@@ -31,6 +34,18 @@ def _page(name: str):  # type: ignore[no-untyped-def]
 
 for _name in PAGES:
     router.add_api_route(f"/{_name}", _page(_name), methods=["GET"])
+
+
+@router.get("/recommendations")
+async def recommendation_rules() -> HTMLResponse:
+    """The rules of recommendations with the owner's contacts from the server settings (they are not kept in the public code)."""
+    s = get_settings()
+    name, mail = escape(s.owner_name.strip()), escape(s.owner_email.strip())
+    owner = (f'<p>{name}</p><p>Почта для юридически значимых сообщений: <a href="mailto:{mail}">{mail}</a></p>' if name and mail else
+             '<p>Имя владельца и почта для юридически значимых сообщений ещё не опубликованы. Пока напишите в поддержку: '
+             f'<a href="https://t.me/{escape(s.telegram_bot_name)}">@{escape(s.telegram_bot_name)}</a>.</p>')
+    html = (STATIC / "recommendations.html").read_text(encoding="utf-8").replace("<!--OWNER-->", owner)
+    return HTMLResponse(html, headers=_NO_CACHE)
 
 
 @router.get("/widget.js")

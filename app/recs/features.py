@@ -17,7 +17,9 @@ _ACT = (1.0, 3.0, 5.0)
 
 NAMES = ("item_touches", "item_cart", "item_bought", "item_recency", "item_age_h", "cat_share", "cat_is_last", "cat_recency",
          "cat_bought", "cat_bought_age_d", "brand_share", "brand_in_cat", "price_rel", "price_rel_abs", "price_pct", "price_tier_diff",
-         "covis", "covis_log", "trans_max", "trans_sum", "pop_in_cat", "pop", "cat_prior", "n_items", "n_cats")
+         "covis", "covis_log", "trans_max", "trans_sum", "pop_in_cat", "pop", "cat_prior", "n_items", "n_cats",
+         "last_price_rel", "last_price_abs", "near_price", "in_range", "cat_cart", "cat_n", "cat_age", "brand_cat_share", "trans_last",
+         "cat_streak", "last_act")
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class Profile:
         self.cat_buy: dict[str, float] = {}
         self.cat_brand: dict[str, str | None] = {}
         self.cat_price: dict[str, list[float]] = {}
+        self.cat_ev: dict[str, list[Event]] = {}    # newest first
         tiers: list[tuple[float, float]] = []
         order_i: list[Any] = []
         order_c: list[str] = []
@@ -71,6 +74,7 @@ class Profile:
                 order_c.append(e.cat)
                 self.cat_brand[e.cat] = e.brand
             self.cat_w[e.cat] = self.cat_w.get(e.cat, 0) + w
+            self.cat_ev.setdefault(e.cat, []).append(e)
             if e.price > 0:
                 p2 = self.cat_price.setdefault(e.cat, [0, 0])
                 p2[0] += w
@@ -91,6 +95,13 @@ class Profile:
                 self.trans_max[b] = max(self.trans_max.get(b, 0), v)
                 self.trans_sum[b] = self.trans_sum.get(b, 0) + v * self.cat_w[c] / self.sum_c
         self.known_trans = any(c in trans for c in order_c)
+        self.trans_last = trans.get(self.last_cat or "", {})
+        self.last_ts = events[-1].ts if events else now
+        self.last_act = float(events[-1].act) if events else 0.0
+        self.streak = next((n for n, e in enumerate(reversed(events)) if e.cat != self.last_cat), len(events))
+        # per type: prices seen (newest first), strongest action, how many products, hours before the last action
+        self.cat_seen = {c: ([e.price for e in ev if e.price > 0], float(max(e.act for e in ev)), math.log1p(len({e.key for e in ev})),
+                             math.log1p(max(0.0, self.last_ts - ev[0].ts) / 3600)) for c, ev in self.cat_ev.items()}
 
 
 def vector(p: Profile, x: Item, covis: Mapping[Any, float] | None, covis_max: float, pop_in_cat: float, pop: float,
@@ -100,6 +111,12 @@ def vector(p: Profile, x: Item, covis: Mapping[Any, float] | None, covis_max: fl
     pr = p.cat_price.get(c) if c else None
     rel = math.log(x.price) - pr[1] / pr[0] if pr and x.price > 0 else NAN
     cv = covis.get(x.key, 0.0) if covis is not None else NAN
+    prices, act, n_seen, age = p.cat_seen.get(c or "", ((), 0.0, 0.0, NAN))
+    last = near = inside = NAN
+    if prices and x.price > 0:
+        last, near = math.log(x.price / prices[0]), min(abs(math.log(x.price / q)) for q in prices)
+        inside = float(min(prices) <= x.price <= max(prices))
+    ev = p.cat_ev.get(c or "", ())
     return [
         math.log1p(it[0]) if it else 0.0, min(it[1], 3) if it else 0.0, min(it[2], 3) if it else 0.0, p.rank_i.get(x.key, 0.0),
         math.log1p(max(0.0, p.now - it[3]) / 3600) if it else NAN,
@@ -111,6 +128,8 @@ def vector(p: Profile, x: Item, covis: Mapping[Any, float] | None, covis_max: fl
         cv / covis_max if covis is not None and covis_max > 0 else cv, math.log1p(cv) if covis is not None else NAN,
         p.trans_max.get(c or "", 0.0) if p.known_trans else NAN, p.trans_sum.get(c or "", 0.0) if p.known_trans else NAN,
         pop_in_cat, pop, cat_prior, math.log1p(len(p.item)), math.log1p(len(p.cat_w)),
+        last, abs(last), near, inside, act, n_seen, age, sum(e.brand == x.brand for e in ev) / len(ev) if ev and x.brand else 0.0,
+        p.trans_last.get(c or "", 0.0) if p.known_trans else NAN, math.log1p(p.streak), p.last_act,
     ]
 
 

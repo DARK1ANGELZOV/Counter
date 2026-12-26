@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path[:0] = ["lib", str(Path(__file__).resolve().parents[2]), str(Path(__file__).parent), "."]
 import numpy as np
-from models import BR, CAT, D, Stats, covis, evaluate, recent
+from models import BR, CAT, D, Stats, covis, recent
 
 from app.recs.features import NAMES, NAN, Event, Item, Profile, Trees, vector
 
@@ -74,6 +74,45 @@ def small(S, q, seed):
     return out
 
 
+SITE = (8, 7, 6, 6, 5, 4, 3, 3, 3, 2, 2, 2) + (2,) * 8 + (1,) * 12  # sizes of the 32 product types on the live site, 79 products
+
+
+def site(S, q, seed):
+    """a shop with the type sizes of the live catalog; the bought product takes a place of its type, no extra place is added"""
+    R = random.Random(seed)
+    tgt = [i for i in q[2] if i in S.price]
+    cats = sorted({CAT[i] for i in recent(q)[:6]} | {CAT[i] for i in tgt})
+    pool = S.top[:6000]
+    while len(cats) < len(SITE):
+        c = CAT[R.choice(pool)]
+        if c not in cats:
+            cats.append(c)
+    R.shuffle(cats)
+    out = set()
+    for c, n in zip(cats, R.sample(SITE, len(SITE)), strict=False):
+        t = [i for i in tgt if CAT[i] == c]
+        rest = [i for i in S.bycat[c][:60] if i not in t]
+        out |= set(t) | set(R.sample(rest, max(0, min(len(rest), n - len(t)))))
+    out = sorted(out)
+    R.shuffle(out)
+    return out
+
+
+SHOPS = {"full": lambda S, q, n: full(S, q)[0], "small": small, "site": site}
+
+
+def shelf(q, order, cand, trans, n=10, own=8, other=2, related=0.15):
+    """what the site really shows: up to `own` products of a type in the history, `other` of a linked type, nothing unrelated"""
+    had, cnt, out = {CAT[e[1]] for e in q[1]}, defaultdict(int), []
+    for k in order:
+        c = CAT[cand[k]]
+        if (c not in had and not trans[k] >= related) or cnt[c] >= (own if c in had else other):
+            continue
+        cnt[c] += 1
+        out.append(cand[k])
+    return out[:n]
+
+
 def feats(S, q, cand, cold, shop):
     now = q[1][-1][0] + 60
     ev = [Event(t, i, w, p, CAT[i], BR[i]) for t, i, w, p in q[1]]
@@ -108,11 +147,11 @@ def job(a):
     T, q, n, train = a
     S = stats(T)
     out = []
-    for mode in ("full", "small") if not train else (("full",) if n % 2 else ("small",)):
-        cand = full(S, q)[0] if mode == "full" else small(S, q, n)
+    for mode in SHOPS if not train else (("full", "small", "site")[n % 3],):
+        cand = SHOPS[mode](S, q, n)
         seen = {e[1] for e in q[1]}
         cand = [i for i in cand if i not in seen]  # already seen products live on their own shelf
-        X = feats(S, q, cand, mode == "small", mode == "small")
+        X = feats(S, q, cand, mode != "full", mode != "full")
         y = [q[2].get(i, 0) for i in cand]
         if train:
             neg = [k for k, v in enumerate(y) if not v]
@@ -159,43 +198,40 @@ def export(b, path, extra):
 if __name__ == "__main__":
     import lightgbm as lgb
 
-    CUTS, LEAVES, OUT = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+    ROUNDS, OUT, FINAL = int(sys.argv[1]), sys.argv[2], sys.argv[3:] == ["test"]
     t0 = time.time()
     T1, T2 = D["T1"], D["T2"]
-    R = random.Random(1)
-    buy = [q for q in D["tr"] if 3 in q[2].values()]
-    rest = [q for q in D["tr"] if 3 not in q[2].values()]
-    def new(q):
-        return bool(set(q[2]) - {e[1] for e in q[1]})
-    tr = [q for q in buy if new(q)] * 2 + [q for q in rest if new(q)] * 2
-    tr = [q for q in tr if q[3] < CUTS]
-    R.shuffle(tr)
-    # whole queries are kept apart for early stopping: a query and its double never fall on both sides
-    val = {id(q) for q in tr if int(q[0]) % 8 == 0}
-    tr = [q for q in tr if id(q) not in val] + [q for q in tr if id(q) in val]
+
+    def bought(q):
+        return {i for i, g in q[2].items() if g == 3} - {e[1] for e in q[1]}
+
+    new = [q for q in D["tr"] if q[3] < 3 and set(q[2]) - {e[1] for e in q[1]}]
+    buy = [q for q in new if 3 in q[2].values()]
+    rest = [q for q in new if 3 not in q[2].values()]
+    random.Random(1).shuffle(rest)
+    tr = buy * 3 + rest[:21000]
+    # without «test» the February buyers stay closed: 3 folds by buyer inside January
+    te = [q for q in D["te"] if bought(q)] if FINAL else [q for q in buy if bought(q)]
+    # `new` keeps the order of three shops in a row (n % 3), so shuffle who gets which
+    random.Random(2).shuffle(tr)
     with Pool(4) as pool:
-        A = [x for x in pool.imap(job, [(T1, q, n, True) for n, q in enumerate(tr)], 200) if x]
-        B = pool.map(job, [(T2, q, n, False) for n, q in enumerate(D["te"])], 100)
-    print("features", round(time.time() - t0), "s", len(A), flush=True)
-    rows = [m for x in A for m in x]
-    cut = int(len(rows) * 0.875)
-    ds = [
-        lgb.Dataset(
-            np.vstack([r[2] for r in z]),
-            np.concatenate([r[3] for r in z]),
-            group=[len(r[3]) for r in z],
+        A = pool.map(job, [(T1, q, n, True) for n, q in enumerate(tr)], 200)
+        B = pool.map(job, [(T2 if FINAL else T1, q, 10**6 + n, False) for n, q in enumerate(te)], 50)
+    A = [(int(q[0]) % 3, x[0]) for q, x in zip(tr, A, strict=False) if x]
+    print("features", round(time.time() - t0), "s", len(A), "test", len(te), flush=True)
+
+    def fit(rows):
+        ds = lgb.Dataset(
+            np.vstack([r[2] for r in rows]),
+            np.concatenate([r[3] for r in rows]),
+            group=[len(r[3]) for r in rows],
             feature_name=list(NAMES),
         )
-        for z in (rows[:cut], rows[cut:])
-    ]
-    b = lgb.train(
-        dict(
+        prm = dict(
             objective="lambdarank",
-            metric="ndcg",
-            eval_at=[10],
             label_gain=[0, 1, 3, 8],
-            learning_rate=0.03,
-            num_leaves=LEAVES,
+            learning_rate=0.05,
+            num_leaves=15,
             min_data_in_leaf=200,
             feature_fraction=0.7,
             bagging_fraction=0.8,
@@ -203,60 +239,56 @@ if __name__ == "__main__":
             lambda_l2=5,
             lambdarank_truncation_level=15,
             verbosity=-1,
-            num_threads=8,
+            num_threads=6,
             seed=7,
-        ),
-        ds[0],
-        700,
-        valid_sets=[ds[1]],
-        callbacks=[lgb.early_stopping(60, verbose=False)],
-    )
-    print("trees", b.best_iteration, dict(b.best_score["valid_0"]), "time", round(time.time() - t0), flush=True)
-    S = stats(T2)
-    te = D["te"]
+        )
+        return lgb.train(prm, ds, ROUNDS)
+
+    if FINAL:
+        b = fit([r for _, r in A])
+        M = dict.fromkeys(range(3), b)
+    else:
+        M = {k: fit([r for g, r in A if g != k]) for k in range(3)}
+        b = M[0]
+    print("fit", round(time.time() - t0), "s", flush=True)
+    S = stats(T2 if FINAL else T1)
+    tm = NAMES.index("trans_max")
+    KS = (5, 8, 10, 12)
     res = {}
-    for m, mode in enumerate(("full", "small")):
-        out = {}
+
+    def hit(q, got, k):
+        g = bought(q)
+        return len(g & set(got[:k])) / min(k, len(g))
+
+    for m, mode in enumerate(SHOPS):
+        R = defaultdict(list)
         for q, x in zip(te, B, strict=False):
-            out[id(q)] = recent(q) + [x[m][1][k] for k in np.argsort(-b.predict(x[m][2]), kind="stable")]
-        cand = {id(q): x[m][1] + recent(q) for q, x in zip(te, B, strict=False)}
-        print("==", mode)
-
-        def inshop(f):
-            return lambda q: [i for i in f(q) if i in set(cand[id(q)])]
-
-        def cv(q):
-            return (
-                recent(q)
-                + [i for i, _ in sorted(covis(S, q).items(), key=lambda z: -z[1])]
-                + S.bycat[CAT[recent(q)[0]]][:20]
+            cand, X = x[m][1], x[m][2]
+            o = np.argsort(-M[int(q[0]) % 3].predict(X), kind="stable")
+            pr = S.price.get(recent(q)[0], 1)
+            cat = CAT[recent(q)[0]]
+            R["candidate order (full) / random"].append(cand)
+            R["same type, nearest price"].append(
+                sorted(cand, key=lambda i: (CAT[i] != cat, abs(math.log(max(S.price.get(i, 1), 0.01) / max(pr, 0.01)))))
             )
-
-        def near(q):  # same category as the last product, nearest price: the best simple rule without any statistics
-            l = recent(q)[0]
-            pr = S.price.get(l, 1)
-            return recent(q) + sorted(
-                (i for i in cand[id(q)] if CAT[i] == CAT[l]), key=lambda i: abs(math.log(S.price.get(i, 1) / pr))
-            )
-
-        if mode == "full":
-            res["covis"] = evaluate("co-visitation", cv, te)
-        else:
-            evaluate("random", lambda q: recent(q) + cand[id(q)], te)
-            evaluate("last viewed + same category", inshop(near), te)
-        res[mode] = evaluate("HYBRID (LambdaMART)", lambda q: out[id(q)], te)
-    a, c = np.array(res["full"]["new@10"]), np.array(res["covis"]["new@10"])
-    d = a - c
-    g = np.random.default_rng(0)
-    bs = [d[g.integers(0, len(d), len(d))].mean() for _ in range(2000)]
-    print("hybrid - covis new@10:", d.mean().round(3), np.percentile(bs, [2.5, 97.5]).round(3))
-    imp = sorted(zip(b.feature_importance("gain"), NAMES, strict=False), reverse=True)
-    print([(n, round(v / sum(i for i, _ in imp), 3)) for v, n in imp[:14]])
-    export(b, OUT, {})
-    X = B[0][1][2]
-    T = Trees(json.loads(Path(OUT).read_text()))
-    print(
-        "export max diff",
-        max(abs(T.score([float(v) for v in x]) - p) for x, p in zip(X, b.predict(X), strict=False)),
-        os.path.getsize(OUT),
-    )
+            R["model"].append([cand[k] for k in o])
+            R["model + old shelf 3+1"].append(shelf(q, o, cand, X[:, tm], 12, 3, 1))
+            R["model + shelf"].append(shelf(q, o, cand, X[:, tm], 12))
+        print("==", mode, "products", round(np.mean([len(x[m][1]) for x in B]), 1))
+        for name, lists in R.items():
+            v = np.array([[hit(q, got, k) for k in KS] for q, got in zip(te, lists, strict=False)])
+            g = np.random.default_rng(0)
+            who = defaultdict(list)
+            for n, q in enumerate(te):
+                who[q[0]].append(n)
+            w = list(who.values())
+            bs = [v[np.concatenate([w[i] for i in g.integers(0, len(w), len(w))]), 2].mean() for _ in range(500)]
+            print(f"  {name:32s}", dict(zip(KS, v.mean(0).round(3).tolist(), strict=False)), "@10 95%", np.percentile(bs, [2.5, 97.5]).round(3).tolist())
+    gain = b.feature_importance("gain")
+    print(sorted(zip((gain / gain.sum()).round(3).tolist(), NAMES, strict=False), reverse=True)[:14])
+    if FINAL:
+        export(b, OUT, {})
+        X = B[0][1][2]
+        T = Trees(json.loads(Path(OUT).read_text()))
+        print("export max diff", max(abs(T.score([float(v) for v in x]) - p) for x, p in zip(X, b.predict(X), strict=False)), os.path.getsize(OUT))
+    print("time", round(time.time() - t0), "s")

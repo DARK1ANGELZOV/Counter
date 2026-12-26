@@ -34,7 +34,7 @@ class RecsIn(BaseModel):
     ext: list[SeenIn] = Field(default_factory=list, max_length=20)
     cart: list[RefIn] = Field(default_factory=list, max_length=50)
     focus: RefIn | None = None
-    limit: int = Field(default=8, ge=1, le=12)
+    limit: int = Field(default=10, ge=1, le=12)
 
 
 class ExtRecsIn(BaseModel):

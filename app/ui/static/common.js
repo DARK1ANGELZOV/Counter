@@ -27,6 +27,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet
 /* Shared footer: honest positioning — built for ЮKassa merchants, not an official ЮKassa product.
    Хакатон ЮKassa: команда Double Sigma — в числе победителей (формулировка согласована с командой). Поддержка — наш Telegram-бот. */
 const SUPPORT_URL = "https://t.me/counterru_bot";
+/* the wording is set by Roskomnadzor order 149 of 06.10.2023: Russian, unchanged in the English version too */
+const REC_NOTICE = `<span data-noi18n lang="ru">На информационном ресурсе применяются рекомендательные технологии.</span> <a href="/recommendations" target="_blank" rel="noopener">Правила</a>`;
 function renderEco() {
   const el = document.querySelector("footer[data-eco]"); if (!el) return;
   const links = [["/", "Покупки"], ["/extension", "Расширение для браузера"], ["/merchant", "Магазинам"], ["/lab", "Для экспертов"], ["/experiment", "Эксперимент"]];
@@ -41,7 +43,8 @@ function renderEco() {
       <div class="eco-row"><span class="eco-note">Проект хакатона ЮKassa «Агентизация платежей с MCP» · трек «Интегратор» · декабрь 2026</span>
         <nav class="eco-nav" aria-label="Разделы">${links.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ""}>${t}</a>`).join("")}</nav></div>
       <div class="eco-row"><span class="eco-copy">© Прилавок, 2026 · Независимый проект, не официальный продукт ЮKassa. ЮKassa — сервис НКО «ЮМани».</span>
-        <a class="eco-help" href="${SUPPORT_URL}" target="_blank" rel="noopener">${ic("plane")}Поддержка</a></div></div>`;
+        <a class="eco-help" href="${SUPPORT_URL}" target="_blank" rel="noopener">${ic("plane")}Поддержка</a></div>
+      <p class="eco-rec">${REC_NOTICE}</p></div>`;
 }
 document.addEventListener("DOMContentLoaded", renderEco);
 

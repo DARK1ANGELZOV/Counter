@@ -6,7 +6,7 @@
   filters    in stock, not owned / in the cart / returned / hidden, price cap from the search, right size variant, PC parts
              compatible with the buyer's other parts
   ranking    gradient-boosted trees trained on real purchases (model.json) over app.recs.features
-  output     at most three products of the type being chosen and one of each accompanying type, each with the fact behind it; nothing related → nothing shown
+  output     up to eight products of the type being chosen and two of each accompanying type, each with the fact behind it; nothing related → nothing shown
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ RESTOCK_DAYS = 60                 # a consumable bought more recently is not off
 MIN_BUYERS = 200                  # own co-visitation is trusted only after that many people with 2+ products
 SAME_MODEL = 2.0                  # a rule on top of the ranker (its training data had no names): the same model goes first
 RELATED = .15                     # weaker links between product types are noise: such products are not shown
+OWN, OTHER = 8, 2                # how many products of a type being chosen / of an accompanying type (3 and 1 cost 9 points of accuracy)
 EDITORIAL = 1.5                   # weight of hand-written links on the scale of the learned ones
 _TOOLS = ("rotary_hammer", "drill", "grinder")
 _NOT_PEOPLE = ("bench:", "verify:", "rt:", "demo:")
@@ -253,7 +254,7 @@ class _Filter:
             return False                          # this sort of thing is bought already and is not worn out yet
         if k.group in self.cart_groups:
             return False
-        cap = h.caps.get(kind)
+        cap = h.caps.get(kind) or min((c for x, c in h.caps.items() if KINDS[x].group == k.group), default=None)   # the same need, the same budget
         if cap and float(p.best["price"]) > cap:
             return False
         fit = _FIT.search(p.best["name"].lower())
@@ -294,7 +295,7 @@ def _reason(p: Product, h: History, prof: Profile, trans: dict[str, dict[str, fl
 
 
 def recommend(buyer: str | None, *, shop_id: str | None = None, ext: list[dict[str, Any]] | None = None,
-              cart: list[tuple[str, str]] | None = None, focus: tuple[str, str] | None = None, limit: int = 8) -> dict[str, Any]:
+              cart: list[tuple[str, str]] | None = None, focus: tuple[str, str] | None = None, limit: int = 10) -> dict[str, Any]:
     now = time.time()
     trees, trans, prior = model()
     products, index = _load(shop_id)
@@ -354,8 +355,8 @@ def recommend(buyer: str | None, *, shop_id: str | None = None, ext: list[dict[s
     per_group: dict[str, int] = defaultdict(int)
     for s, p in ranked:
         grp = KINDS[p.kind or ""].group
-        # several products of the type the buyer is choosing, but one of each accompanying type
-        if per_group[grp] >= (3 if p.kind in prof.cat_w else 1) or (p.kind in PC_KINDS and not flt._pc_ok(p)):
+        # the choice stays wide for the type the buyer is choosing, accompanying types only add to it
+        if per_group[grp] >= (OWN if grp in seen_groups else OTHER) or (p.kind in PC_KINDS and not flt._pc_ok(p)):
             continue
         per_group[grp] += 1
         if p.kind in PC_KINDS and p.kind not in flt.build:

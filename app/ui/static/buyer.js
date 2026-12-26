@@ -481,16 +481,17 @@ async function renderRecs() {
     : recShelf("Вернуться к товару", r.again, place + ":again") + recShelf("Вам может подойти", r.for_you, place + ":for_you");
   const html = (place) => personal(place) +
     recShelf("Сейчас со скидкой", r.deals, place + ":deals") + offer;
-  boxes[0].innerHTML = html("home"); boxes[0].hidden = !boxes[0].innerHTML;
-  boxes[1].innerHTML = html("sheet") || `<p class="muted">Пока подбирать не из чего: посмотрите несколько товаров или найдите что-нибудь.</p>`;
+  const noted = (h) => h && `${h}<p class="rs-law">${REC_NOTICE}</p>`;
+  boxes[0].innerHTML = noted(html("home")); boxes[0].hidden = !boxes[0].innerHTML;
+  boxes[1].innerHTML = noted(html("sheet")) || `<p class="muted">Пока подбирать не из чего: посмотрите несколько товаров или найдите что-нибудь.</p>`;
   const n = r.again.length + r.for_you.length + r.deals.length, sig = [...r.again, ...r.for_you, ...r.deals].map(offerKey).join();
   if (n && !$("#home").hidden && sig !== recsSeen) { recsSeen = sig; track("rec_shown", { place: "home", again: r.again.length, for_you: r.for_you.length, deals: r.deals.length }); }
 }
 async function productRecs(o) {
   if (!recsOn()) return;
-  let r; try { r = await fetchRecs({ focus: { shop_id: o.shop_id, offer_id: String(o.offer_id) }, limit: 6 }); } catch (e) { return; }
+  let r; try { r = await fetchRecs({ focus: { shop_id: o.shop_id, offer_id: String(o.offer_id) }, limit: 10 }); } catch (e) { return; }
   const box = $("#productRecs"); if (!box || !r.for_you.length) return;
-  box.innerHTML = recShelf("К этому товару", r.for_you, "product"); box.hidden = false;
+  box.innerHTML = recShelf("К этому товару", r.for_you, "product") + `<p class="rs-law">${REC_NOTICE}</p>`; box.hidden = false;
   track("rec_shown", { place: "product", for_you: r.for_you.length });
 }
 document.addEventListener("click", async (e) => {

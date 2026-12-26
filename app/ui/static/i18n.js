@@ -89,6 +89,7 @@
     "Пока подбирать не из чего: посмотрите несколько товаров или найдите что-нибудь.": "Nothing to go on yet: look at a few products or search for something.",
     "Рекомендации по вашим просмотрам, корзине, поискам и заказам в Прилавке.": "Recommendations based on your views, cart, searches and orders on Prilavok.", "Как это работает": "How it works",
     // privacy: recommendations
+    "Правила": "Rules", "Полные правила применения рекомендательных технологий": "Full rules for recommendation technologies (in Russian)",
     "Как работают рекомендации": "How recommendations work",
     "На сайте применяются рекомендательные технологии: полки «Вернуться к товару», «Вам может подойти» и «К этому товару» собирает программа, а не человек.": "This site uses recommendation technology: the shelves “Pick up where you left off”, “You may like” and “Goes with this product” are assembled by software, not by a person.",
     "Что учитывается: товары, которые вы открывали и добавляли в корзину в Прилавке, ваши поиски, заказы и возвраты за последние 180 дней, а также нажатия «Не интересно».": "What is used: products you opened and added to the cart on Prilavok, your searches, orders and returns over the last 180 days, and your “Not interested” clicks.",
